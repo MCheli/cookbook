@@ -2,6 +2,7 @@
 
 import io
 import json
+import urllib.request
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -38,6 +39,23 @@ def test_a_long_recipe_is_fitted_onto_one_page():
     pages = _pages(render_pdf([_long_recipe(30, 15), SEEDS[0]["markdown"]]))
     assert len(pages) == 2
     assert "Ingredient 29" in pages[0] and "Step 15" in pages[0]
+
+
+def test_a_recipe_loads_nothing_from_outside_its_page(tmp_path, monkeypatch):
+    opened = []
+
+    def record(self, req, *args, **kwargs):
+        opened.append(getattr(req, "full_url", req))
+        raise OSError("no fetching in tests")
+
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", record)
+    local = (tmp_path / "note.txt").as_uri()
+    text = SEEDS[0]["markdown"] + (
+        f'\n\n<img src="{local}"> <a rel="attachment" href="{local}">note</a>'
+        ' <img src="http://127.0.0.1:9/x.png">\n'
+    )
+    assert _pages(render_pdf([text]))
+    assert opened == []
 
 
 def test_compact_layout_pairs_ingredient_columns_without_categories():
