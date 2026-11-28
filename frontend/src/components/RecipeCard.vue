@@ -17,7 +17,7 @@ defineEmits(['toggle'])
   >
     <div
       v-if="selectable"
-      class="absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded border-2 bg-white font-bold"
+      class="absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-sm border-2 bg-white font-bold"
       :class="selected ? 'border-herb-600 bg-herb-600 text-white' : 'border-gray-300'"
     >
       <span v-if="selected">✓</span>

@@ -274,7 +274,7 @@ async function remove(p) {
               <span
                 v-for="k in p.match_keys"
                 :key="k"
-                class="rounded bg-gray-100 px-1.5 text-xs text-gray-600"
+                class="rounded-sm bg-gray-100 px-1.5 text-xs text-gray-600"
               >{{ k }}</span>
             </div>
             <p

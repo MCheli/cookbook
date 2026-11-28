@@ -29,7 +29,7 @@ async function remove(id) {
 
 <template>
   <main class="chat-page mx-auto flex max-w-6xl gap-4 px-4 py-4 sm:px-6">
-    <aside class="hidden w-64 shrink-0 flex-col overflow-y-auto rounded-xl bg-white p-3 shadow md:flex">
+    <aside class="hidden w-64 shrink-0 flex-col overflow-y-auto rounded-xl bg-white p-3 shadow-sm md:flex">
       <button
         class="btn-primary btn-sm mb-3"
         @click="current = null"
@@ -58,7 +58,7 @@ async function remove(id) {
         </button>
       </div>
     </aside>
-    <section class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow">
+    <section class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-sm">
       <div class="flex items-center justify-between border-b px-4 py-2.5 md:hidden">
         <select
           class="input w-auto py-1 text-sm"

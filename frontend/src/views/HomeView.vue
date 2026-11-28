@@ -234,7 +234,7 @@ async function addToOrder() {
     <!-- On a phone the buttons above scroll away: keep the next step at the bottom of the screen. -->
     <div
       v-if="selected.size"
-      class="fixed inset-x-0 bottom-0 z-20 border-t bg-white/95 px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] backdrop-blur safe-bottom md:hidden print:hidden"
+      class="fixed inset-x-0 bottom-0 z-20 border-t bg-white/95 px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] backdrop-blur-sm safe-bottom md:hidden print:hidden"
       data-test="selection-bar"
     >
       <div class="flex items-center gap-2">
