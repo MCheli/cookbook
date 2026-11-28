@@ -25,10 +25,10 @@ export function printRecipes(recipes, pdfUrl = null) {
     .map((r, index) => {
       const factor = r.factor ?? 1
       const meta = [
-        `<strong>${methods[r.method] ?? r.method}</strong>`,
-        r.servings_text ? `${r.servings_text} servings${factor !== 1 ? ` (×${factor})` : ''}` : '',
-        r.prep_text ? `Prep: ${r.prep_text}` : '',
-        r.cook_text ? `Cook: ${r.cook_text}` : '',
+        `<strong>${inlineMd(methods[r.method] ?? r.method)}</strong>`,
+        r.servings_text ? `${inlineMd(r.servings_text)} servings${factor !== 1 ? ` (×${factor})` : ''}` : '',
+        r.prep_text ? `Prep: ${inlineMd(r.prep_text)}` : '',
+        r.cook_text ? `Cook: ${inlineMd(r.cook_text)}` : '',
       ].filter(Boolean)
       const cells = r.ingredients.map((i) => [inlineMd(i.group || ''), inlineMd(i.item), inlineMd(scaleAmount(i.amount, factor) || '')])
       const rows = cells.map((c) => `<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`).join('')

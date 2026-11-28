@@ -94,7 +94,10 @@ def render_pdf(markdowns: list[str], title: str | None = None) -> bytes:
     """One recipe per page: each is laid out on its own and, if it runs past a page, re-laid out
     smaller or more compactly (ATTEMPTS) until it fits. Pages are numbered across the PDF."""
     from weasyprint import HTML  # heavy import; only when a PDF is asked for
+    from weasyprint.urls import URLFetcher
 
+    # Recipes are user text: the page loads nothing from outside it (no files, no network).
+    fetcher = URLFetcher(allowed_protocols={"data"}, allow_redirects=False)
     pages = []
     first = None
     for n, text in enumerate(markdowns, start=1):
@@ -102,7 +105,7 @@ def render_pdf(markdowns: list[str], title: str | None = None) -> bytes:
             html = recipe_html(
                 text, page=n, body_pt=size, compact=compact, title=title if n == 1 else None
             )
-            doc = HTML(string=html).render()
+            doc = HTML(string=html, url_fetcher=fetcher).render()
             if len(doc.pages) == 1:
                 break
         first = first or doc
