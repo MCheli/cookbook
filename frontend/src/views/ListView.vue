@@ -564,7 +564,7 @@ async function reopen() {
                 <template v-if="i.in_cart">
                   <button
                     v-demo-lock
-                    class="btn btn-sm min-h-[2.25rem] border border-herb-600 bg-herb-100 text-herb-700"
+                    class="btn btn-sm min-h-9 border border-herb-600 bg-herb-100 text-herb-700"
                     data-test="in-cart"
                     aria-pressed="true"
                     @click="setInCart(i, false)"
@@ -578,14 +578,14 @@ async function reopen() {
                     :href="session.demo ? undefined : (i.product ? i.product.url : i.search_url)"
                     target="_blank"
                     rel="noopener"
-                    class="btn-amazon btn-sm min-h-[2.25rem]"
+                    class="btn-amazon btn-sm min-h-9"
                     data-test="open-wf"
                     :title="i.product ? 'Opens this product on Whole Foods' : 'Searches Whole Foods for it'"
                     @click="openedPage(i)"
                   >{{ i.product ? 'Whole Foods' : 'Find on Whole Foods' }} ↗</a>
                   <button
                     v-demo-lock
-                    class="btn btn-sm min-h-[2.25rem] border"
+                    class="btn btn-sm min-h-9 border"
                     :class="opened.has(i.id) ? 'border-herb-600 bg-herb-600 text-white' : 'border-gray-300 bg-white text-gray-700'"
                     data-test="in-cart"
                     aria-pressed="false"
@@ -596,7 +596,7 @@ async function reopen() {
                   <select
                     v-if="i.product"
                     v-demo-lock
-                    class="input min-h-[2.25rem] w-auto py-0.5 text-sm"
+                    class="input min-h-9 w-auto py-0.5 text-sm"
                     :value="i.quantity"
                     aria-label="How many"
                     @change="run(() => store.patchItem(i.id, { quantity: +$event.target.value }))"
@@ -651,14 +651,14 @@ async function reopen() {
       >
         <input
           v-model="newItem.name"
-          class="input basis-full sm:flex-[2]"
+          class="input basis-full sm:flex-2"
           placeholder="Add an item (paper towels, bananas…)"
           aria-label="Item"
           enterkeyhint="done"
         >
         <input
           v-model="newItem.amount_text"
-          class="input min-w-[6rem] flex-1"
+          class="input min-w-24 flex-1"
           placeholder="Amount (optional)"
           aria-label="Amount"
         >

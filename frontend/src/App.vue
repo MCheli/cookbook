@@ -33,7 +33,7 @@ watch(
   >
     A new version of the cookbook is available.
     <button
-      class="rounded bg-white px-2.5 py-0.5 font-medium text-herb-700"
+      class="rounded-sm bg-white px-2.5 py-0.5 font-medium text-herb-700"
       @click="reload"
     >
       Refresh

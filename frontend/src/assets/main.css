@@ -1,6 +1,110 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --color-herb-50: #f0f7ef;
+  --color-herb-100: #e8f5e9;
+  --color-herb-200: #c8e2c4;
+  --color-herb-400: #5b8f53;
+  --color-herb-600: #2d5a27;
+  --color-herb-700: #1e3d1a;
+  --color-herb-800: #162e13;
+
+  --color-amazon-500: #ff9900;
+  --color-amazon-600: #e68a00;
+
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  /* v3 defaults that v4 dropped: a pointer on buttons, grey placeholders. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-md px-4 py-2 text-[0.95rem] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+@utility btn-primary {
+  @apply btn bg-herb-600 text-white hover:bg-herb-700;
+}
+
+@utility btn-secondary {
+  @apply btn bg-[#e0e0e0] text-[#333] hover:bg-[#d0d0d0];
+}
+
+@utility btn-ghost {
+  @apply btn text-herb-600 hover:bg-herb-50;
+}
+
+@utility btn-amazon {
+  @apply btn bg-amazon-500 text-white hover:bg-amazon-600;
+}
+
+@utility btn-sm {
+  /* Small to look at, but still a finger-sized tap target. */
+  @apply min-h-9 px-2.5 py-1 text-sm;
+}
+
+@utility link-xs {
+  /* The tiny underlined actions on a shopping-list row (search, change, have it). */
+  @apply inline-flex min-h-9 items-center px-1.5 text-xs text-gray-500 underline;
+}
+
+@utility card {
+  @apply rounded-xl bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.1)];
+}
+
+@utility chip {
+  @apply inline-block rounded-full bg-herb-100 px-3 py-0.5 text-xs font-medium text-herb-600;
+}
+
+@utility filter-btn {
+  @apply rounded-full border-2 border-herb-600 bg-white px-4 py-1 text-sm text-herb-600 transition-colors hover:bg-herb-600 hover:text-white;
+  &.active {
+    @apply bg-herb-600 text-white;
+  }
+}
+
+@utility input {
+  @apply w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-[0.95rem] focus:border-herb-600;
+}
+
+@utility label {
+  @apply mb-1 block text-sm font-medium text-gray-700;
+}
+
+@utility ai-badge {
+  @apply inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700;
+}
+
+@utility demo-locked {
+  /* v-demo-lock: a control that would change data, in the public demo. */
+  @apply cursor-not-allowed opacity-40;
+}
 
 @layer base {
   /* App-like touch: no double-tap zoom or 300ms delay, no whole-page rubber-banding (scroll
@@ -35,63 +139,12 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    @apply outline-none ring-2 ring-herb-600 ring-offset-2 ring-offset-white;
+    @apply outline-hidden ring-2 ring-herb-600 ring-offset-2 ring-offset-white;
   }
   button,
   [role='button'],
   input[type='checkbox'] {
     touch-action: manipulation;
-  }
-}
-
-@layer components {
-  .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-4 py-2 text-[0.95rem] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
-  }
-  .btn-primary {
-    @apply btn bg-herb-600 text-white hover:bg-herb-700;
-  }
-  .btn-secondary {
-    @apply btn bg-[#e0e0e0] text-[#333] hover:bg-[#d0d0d0];
-  }
-  .btn-ghost {
-    @apply btn text-herb-600 hover:bg-herb-50;
-  }
-  .btn-amazon {
-    @apply btn bg-amazon-500 text-white hover:bg-amazon-600;
-  }
-  .btn-sm {
-    /* Small to look at, but still a finger-sized tap target. */
-    @apply min-h-9 px-2.5 py-1 text-sm;
-  }
-  /* The tiny underlined actions on a shopping-list row (search, change, have it). */
-  .link-xs {
-    @apply inline-flex min-h-9 items-center px-1.5 text-xs text-gray-500 underline;
-  }
-  .card {
-    @apply rounded-xl bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.1)];
-  }
-  .chip {
-    @apply inline-block rounded-full bg-herb-100 px-3 py-0.5 text-xs font-medium text-herb-600;
-  }
-  .filter-btn {
-    @apply rounded-full border-2 border-herb-600 bg-white px-4 py-1 text-sm text-herb-600 transition-colors hover:bg-herb-600 hover:text-white;
-  }
-  .filter-btn.active {
-    @apply bg-herb-600 text-white;
-  }
-  .input {
-    @apply w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-[0.95rem] focus:border-herb-600;
-  }
-  .label {
-    @apply mb-1 block text-sm font-medium text-gray-700;
-  }
-  .ai-badge {
-    @apply inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700;
-  }
-  /* v-demo-lock: a control that would change data, in the public demo. */
-  .demo-locked {
-    @apply cursor-not-allowed opacity-40;
   }
 }
 

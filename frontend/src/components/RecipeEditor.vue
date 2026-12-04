@@ -150,7 +150,7 @@ function submit() {
           >
           <input
             v-model="i.amount"
-            class="input order-last col-span-2 sm:order-none sm:col-span-1"
+            class="input order-last col-span-2 sm:order-0 sm:col-span-1"
             placeholder="Amount"
           >
           <span class="flex items-center gap-1 text-gray-400">

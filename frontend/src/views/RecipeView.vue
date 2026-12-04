@@ -209,7 +209,7 @@ async function publish(visibility) {
           class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
         >{{ t }}</span>
       </div>
-      <h1 class="text-2xl font-bold leading-tight sm:text-3xl">
+      <h1 class="text-2xl font-bold leading-tight sm:text-3xl sm:leading-9">
         <span
           v-if="shown.emoji"
           class="mr-1"

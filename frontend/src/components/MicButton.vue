@@ -72,7 +72,7 @@ onBeforeUnmount(() => rec?.abort())
     </button>
     <span
       v-if="hint"
-      class="absolute bottom-full right-0 z-20 mb-2 w-64 rounded-md bg-gray-900 px-3 py-2 text-xs text-white shadow"
+      class="absolute bottom-full right-0 z-20 mb-2 w-64 rounded-md bg-gray-900 px-3 py-2 text-xs text-white shadow-sm"
     >{{ hint }}</span>
   </span>
 </template>

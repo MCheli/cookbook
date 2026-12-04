@@ -44,7 +44,7 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
 
 <template>
   <div class="flex min-h-screen flex-col md:flex-row">
-    <section class="relative overflow-hidden bg-gradient-to-br from-herb-800 via-herb-700 to-[#0f1f0c] px-6 py-10 text-white md:w-[55%] md:px-12 md:py-16">
+    <section class="relative overflow-hidden bg-linear-to-br/srgb from-herb-800 via-herb-700 to-[#0f1f0c] px-6 py-10 text-white md:w-[55%] md:px-12 md:py-16">
       <div class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#7cc46a]/20 blur-3xl" />
       <div class="pointer-events-none absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
       <RouterLink
@@ -57,7 +57,7 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
           class="h-8 w-8"
         > Cookbook
       </RouterLink>
-      <h1 class="relative mt-8 max-w-xl text-3xl font-bold leading-tight md:mt-14 md:text-4xl">
+      <h1 class="relative mt-8 max-w-xl text-3xl font-bold leading-tight md:mt-14 md:text-4xl md:leading-10">
         Your recipes, your grocery orders, and a sous-chef that knows both.
       </h1>
       <p class="relative mt-4 max-w-xl text-white/80">
@@ -65,7 +65,7 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
         Add each item to your Whole Foods cart with a tap, print the recipes, and ask the assistant to swap, scale or invent; it runs on your own Anthropic key.
       </p>
       <div class="relative mt-10 hidden max-w-xl grid-cols-2 gap-4 md:grid">
-        <div class="animate-[float_6s_ease-in-out_infinite] rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur motion-reduce:animate-none">
+        <div class="animate-[float_6s_ease-in-out_infinite] rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm motion-reduce:animate-none">
           <span class="rounded-full bg-white/20 px-2 py-0.5 text-[11px]">Instant Pot</span>
           <div class="mt-2 font-semibold">
             🌶️ Jerk Chicken &amp; Rice
@@ -74,7 +74,7 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
             4–6 servings | Prep: 5 min
           </div>
         </div>
-        <div class="mt-8 animate-[float_7s_ease-in-out_infinite] rounded-2xl border border-white/15 bg-white/10 p-4 text-sm backdrop-blur motion-reduce:animate-none">
+        <div class="mt-8 animate-[float_7s_ease-in-out_infinite] rounded-2xl border border-white/15 bg-white/10 p-4 text-sm backdrop-blur-sm motion-reduce:animate-none">
           <div class="mb-1 text-xs uppercase tracking-wide text-white/60">
             Protein
           </div>
@@ -84,11 +84,11 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
           <div class="flex justify-between">
             <span>Sausage links</span><span class="text-white/70">12 oz</span>
           </div>
-          <div class="mt-2 rounded-md bg-[#ff9900] px-2 py-1 text-center text-xs font-semibold">
+          <div class="mt-2 rounded-md bg-amazon-500 px-2 py-1 text-center text-xs font-semibold">
             Add to Whole Foods cart
           </div>
         </div>
-        <div class="col-span-2 animate-[float_8s_ease-in-out_infinite] rounded-2xl border border-violet-300/30 bg-violet-500/15 p-4 text-sm backdrop-blur motion-reduce:animate-none">
+        <div class="col-span-2 animate-[float_8s_ease-in-out_infinite] rounded-2xl border border-violet-300/30 bg-violet-500/15 p-4 text-sm backdrop-blur-sm motion-reduce:animate-none">
           <div class="text-white/70">
             “I'm out of heavy cream.”
           </div>
@@ -134,7 +134,7 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
           <a
             v-if="session.googleConfigured"
             :href="session.googleLoginUrl(next)"
-            class="mt-6 flex w-full items-center justify-center gap-3 rounded-md border border-gray-300 bg-white px-4 py-3 font-medium shadow-sm hover:bg-gray-50"
+            class="mt-6 flex w-full items-center justify-center gap-3 rounded-md border border-gray-300 bg-white px-4 py-3 font-medium shadow-xs hover:bg-gray-50"
           >
             <svg
               width="18"
