@@ -44,7 +44,7 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
 
 <template>
   <div class="flex min-h-screen flex-col md:flex-row">
-    <section class="relative overflow-hidden bg-linear-to-br from-herb-800 via-herb-700 to-[#0f1f0c] px-6 py-10 text-white md:w-[55%] md:px-12 md:py-16">
+    <section class="relative overflow-hidden bg-linear-to-br/srgb from-herb-800 via-herb-700 to-[#0f1f0c] px-6 py-10 text-white md:w-[55%] md:px-12 md:py-16">
       <div class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#7cc46a]/20 blur-3xl" />
       <div class="pointer-events-none absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
       <RouterLink
@@ -57,7 +57,7 @@ const chips = ['Instant Pot · Crockpot · Stovetop', 'One combined grocery list
           class="h-8 w-8"
         > Cookbook
       </RouterLink>
-      <h1 class="relative mt-8 max-w-xl text-3xl font-bold leading-tight md:mt-14 md:text-4xl">
+      <h1 class="relative mt-8 max-w-xl text-3xl font-bold leading-tight md:mt-14 md:text-4xl md:leading-10">
         Your recipes, your grocery orders, and a sous-chef that knows both.
       </h1>
       <p class="relative mt-4 max-w-xl text-white/80">
