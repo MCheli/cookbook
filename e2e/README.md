@@ -13,6 +13,10 @@ cd frontend && npm run dev &                 # http://localhost:5173
 cd e2e && npm install && npx playwright install webkit chromium && npx playwright test
 ```
 
+`select.spec.js` (the corner box on a recipe card checks and unchecks) stubs the API, so it needs
+only `npm run dev` in `frontend/` and also runs against the live site:
+`E2E_BASE_URL=https://cookbook.markcheli.com npx playwright test select.spec.js`.
+
 `E2E_BASE_URL`, `E2E_EMAIL` and `E2E_PASSWORD` point it elsewhere. Full-page screenshots of each
 step land in `e2e/screenshots/`. Amazon is stubbed; `window.print` is replaced by a recorder that
 checks each print runs inside the tap, which is what iPhone Safari requires.
