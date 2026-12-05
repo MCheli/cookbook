@@ -35,6 +35,48 @@ def test_keys_and_times_are_fast_on_hostile_input(text):
     _fast(_minutes, text)
 
 
+@pytest.mark.parametrize(
+    ("text", "minutes"),
+    [
+        ("10 min", 10),
+        ("45 minutes", 45),
+        ("1 hr 10 min", 60),
+        ("1.5 hours", 90),
+        ("2 hrs", 120),
+        ("4 h", 240),
+        ("25–30 min", 25),
+        ("1 - 2 hours", 60),
+        ("2 to 3 hrs", 180),
+        ("15 min (stovetop)", 15),
+        ("overnight", None),
+        ("4 hard-boiled eggs", None),
+        ("30", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_minutes_reads_times_the_way_the_regex_did(text, minutes):
+    assert _minutes(text) == minutes
+
+
+def test_api_key_hashes_are_salted_and_verify():
+    from app.core import security as sec
+
+    raw = "ckb_" + "x" * 43
+    stored = sec.hash_api_key(raw)
+    assert stored.startswith(f"${sec.API_KEY_HASH_SCHEME}${sec.API_KEY_HASH_ITERATIONS}$")
+    assert len(stored) <= 128  # the column width
+    assert stored != sec.hash_api_key(raw)  # a fresh salt each time
+    assert sec.verify_api_key(raw, stored) == (True, False)
+    assert sec.verify_api_key(raw[:-1] + "y", stored) == (False, False)
+    assert sec.verify_api_key(raw, "$pbkdf2-sha256$oops") == (False, False)
+    assert sec.verify_api_key(raw, "$pbkdf2-sha256$abc$def$ghi") == (False, False)
+    # Rows from before the salted scheme still verify and ask to be rewritten.
+    legacy = sec._legacy_api_key_hash(raw)
+    assert sec.verify_api_key(raw, legacy) == (True, True)
+    assert sec.verify_api_key(raw[:-1] + "y", legacy) == (False, True)
+
+
 def test_ingredient_key_unchanged_for_real_names():
     assert ingredient_key("*optional* – cayenne") == "cayenne"
     assert ingredient_key("Chicken thighs (boneless, skinless), cubed") == "chicken thighs"
@@ -89,6 +131,10 @@ def test_fetch_connects_to_the_checked_address(monkeypatch):
         ("::ffff:127.0.0.1",),
         ("fd00::1",),
         ("93.184.215.14", "192.168.1.179"),
+        ("2002:7f00:1::1",),  # 6to4 carrying 127.0.0.1
+        ("2002:c0a8:1b3::",),  # 6to4 carrying 192.168.1.179
+        ("64:ff9b::7f00:1",),  # NAT64 carrying 127.0.0.1
+        ("2001:0:4136:e378:8000:63bf:3fff:fdd2",),  # Teredo; the client is 192.0.2.45
     ],
 )
 def test_fetch_refuses_private_addresses(monkeypatch, ips):

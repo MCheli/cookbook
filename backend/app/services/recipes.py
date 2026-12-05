@@ -50,16 +50,63 @@ def _first_number(text: str | None) -> float | None:
     return float(m.group()) if m else None
 
 
+def _time_tokens(text: str) -> list[tuple[str, str]]:
+    """Split "1 hr 10 min" into ("num", "1"), ("word", "hr"), ("num", "10"), ("word", "min").
+
+    One pass over the characters, no regex: a time string is user input, and a backtracking
+    digit-run search is quadratic on hostile text (py/polynomial-redos)."""
+    tokens: list[tuple[str, str]] = []
+    kind = run = ""
+    for ch in text:
+        if ch in "0123456789.":
+            k = "num"
+        elif ch.isalpha():
+            k = "word"
+        elif ch in "-–":
+            k = "dash"
+        else:
+            k = ""
+        if k and k == kind:
+            run += ch
+            continue
+        if run:
+            tokens.append((kind, run))
+        kind, run = k, (ch if k else "")
+    if run:
+        tokens.append((kind, run))
+    return tokens
+
+
+def _unit_minutes(word: str) -> int | None:
+    """Minutes per unit for "hr", "hrs", "hour(s)", a lone "h", "min(s)", "minute(s)"; else None."""
+    if word == "h" or word.startswith(("hr", "hour")):
+        return 60
+    if word.startswith("min"):
+        return 1
+    return None
+
+
 def _minutes(text: str | None) -> int | None:
+    """The first "<number> <unit>" in a time ("1 hr 10 min", "25–30 min"), in minutes, or None.
+    A range takes its low end. Times are short, so only the first 160 characters are read."""
     if not text:
         return None
-    # Times are short ("1 hr 10 min"); the cap keeps the digit-run search cheap (py/polynomial-redos).
     t = text[:160].replace(" ", " ").lower()
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:[–-]\s*\d+(?:\.\d+)?\s*)?(hr|hour|h\b|min)", t)
-    if not m:
-        return None
-    value = float(m.group(1))
-    return int(value * 60) if m.group(2).startswith("h") else int(value)
+    tokens = _time_tokens(t)
+    for i, (kind, value) in enumerate(tokens):
+        if kind != "num":
+            continue
+        j = i + 1
+        if j + 1 < len(tokens) and tokens[j][0] == "dash" and tokens[j + 1][0] == "num":
+            j += 2
+        if j < len(tokens) and tokens[j][0] == "word":
+            unit = _unit_minutes(tokens[j][1])
+            if unit is not None:
+                try:
+                    return int(float(value) * unit)
+                except ValueError:  # "1.2.3"
+                    continue
+    return None
 
 
 # --- visibility -----------------------------------------------------------------------------
@@ -147,6 +194,8 @@ def apply_payload(recipe: Recipe, data: RecipeIn, author: User) -> None:
 
 
 def payload_from_recipe(recipe: Recipe) -> RecipeIn:
+    # RecipeIn accepts only http(s) links; a stored value from before that rule is dropped.
+    url = recipe.source_url or ""
     return RecipeIn(
         title=recipe.title,
         emoji=recipe.emoji,
@@ -169,7 +218,7 @@ def payload_from_recipe(recipe: Recipe) -> RecipeIn:
             if recipe.source in ("manual", "ai", "import", "remix", "original")
             else "manual"
         ),
-        source_url=recipe.source_url,
+        source_url=url if url.lower().startswith(("http://", "https://")) else None,
         ai_meta=recipe.ai_meta,
     )
 

@@ -134,7 +134,7 @@ async def create_api_key(
     record = ApiKey(
         user_id=user.id,
         name=payload.name.strip(),
-        key_prefix=raw[:12],
+        key_prefix=raw[: ApiKey.PREFIX_LEN],
         key_hash=ApiKey.hash_key(raw),
     )
     db.add(record)

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Method = Literal["instapot", "crockpot", "stovetop-oven", "other"]
+
+# How far a recipe can be scaled (the same bounds everywhere a factor comes in).
+ServingsFactor = Annotated[float, Field(ge=0.25, le=8)]
 
 
 class UserOut(BaseModel):
@@ -52,6 +55,17 @@ class RecipeIn(BaseModel):
     source_url: str | None = Field(default=None, max_length=2000)
     ai_meta: dict | None = None
 
+    @field_validator("source_url")
+    @classmethod
+    def _source_url_is_a_web_link(cls, v: str | None) -> str | None:
+        """The page shows it as a link, so only http(s) is allowed (no javascript: and the like)."""
+        v = (v or "").strip()
+        if not v:
+            return None
+        if not v.lower().startswith(("http://", "https://")):
+            raise ValueError("source_url must be an http(s) link")
+        return v
+
 
 class ApiKeyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
@@ -85,16 +99,16 @@ class PreferencesIn(BaseModel):
 
 class GroceryPreviewIn(BaseModel):
     recipe_slugs: list[str] = Field(min_length=1, max_length=20)
-    factors: dict[str, float] = Field(default_factory=dict)
+    factors: dict[str, ServingsFactor] = Field(default_factory=dict, max_length=20)
 
 
 class ListRecipeIn(BaseModel):
     recipe_id: UUID
-    servings_factor: float = Field(default=1.0, ge=0.25, le=8)
+    servings_factor: ServingsFactor = 1.0
 
 
 class ListRecipePatch(BaseModel):
-    servings_factor: float = Field(ge=0.25, le=8)
+    servings_factor: ServingsFactor
 
 
 class ListItemIn(BaseModel):

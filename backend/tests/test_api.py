@@ -257,12 +257,69 @@ async def test_api_keys_work_for_agents():
     user = await make_user("agent@test.local")
     async with client_for(user) as c:
         created = (await c.post("/api/me/api-keys", json={"name": "mac-mini"})).json()
+        assert "key_hash" not in created and created["key_prefix"] == created["key"][:12]
     async with client_for() as c:
         r = await c.get("/api/lists/current/cart", headers={"X-API-Key": created["key"]})
         assert r.status_code == 200 and r.json()["items"] == []
         assert (
             await c.get("/api/lists/current/cart", headers={"X-API-Key": "ckb_nope"})
         ).status_code == 401
+        # Same prefix, different key: found by prefix, refused by the hash.
+        impostor = created["key"][:12] + "A" * (len(created["key"]) - 12)
+        assert (
+            await c.get("/api/lists/current/cart", headers={"X-API-Key": impostor})
+        ).status_code == 401
+
+
+async def test_recipe_source_url_must_be_a_web_link():
+    user = await make_user("links@test.local")
+    async with client_for(user) as c:
+        for bad in ("javascript:alert(1)", "data:text/html,hi", "ftp://x.test/r"):
+            r = await c.post("/api/recipes", json={**NEW_RECIPE, "source_url": bad})
+            assert r.status_code == 422, bad
+        r = await c.post(
+            "/api/recipes", json={**NEW_RECIPE, "source_url": "  https://example.com/tacos "}
+        )
+        assert r.status_code == 201
+        detail = (await c.get(f"/api/recipes/{r.json()['slug']}")).json()
+        assert detail["source_url"] == "https://example.com/tacos"
+        r = await c.post("/api/recipes", json={**NEW_RECIPE, "source_url": ""})
+        assert r.status_code == 201
+
+
+async def test_grocery_preview_factors_are_bounded():
+    slug = "garlic-butter-shrimp"
+    async with client_for() as c:
+        for factor in (0, -1, 1e308, 1000):
+            body = {"recipe_slugs": [slug], "factors": {slug: factor}}
+            assert (await c.post("/api/grocery/preview", json=body)).status_code == 422, factor
+        body = {"recipe_slugs": [slug], "factors": {slug: 2}}
+        assert (await c.post("/api/grocery/preview", json=body)).status_code == 200
+
+
+async def test_legacy_api_key_rows_still_work_and_are_rehashed_on_use():
+    from uuid import UUID
+
+    from app.core import security as sec
+    from app.db.session import AsyncSessionLocal
+    from app.models import ApiKey
+
+    user = await make_user("legacy@test.local")
+    async with client_for(user) as c:
+        created = (await c.post("/api/me/api-keys", json={"name": "old"})).json()
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ApiKey, UUID(created["id"]))
+        row.key_hash = sec._legacy_api_key_hash(created["key"])  # as rows were stored before
+        await db.commit()
+    async with client_for() as c:
+        r = await c.get("/api/lists/current/cart", headers={"X-API-Key": created["key"]})
+        assert r.status_code == 200
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ApiKey, UUID(created["id"]))
+        assert row.key_hash.startswith(f"${sec.API_KEY_HASH_SCHEME}$") and row.last_used_at
+    async with client_for() as c:  # and the rewritten row keeps working
+        r = await c.get("/api/lists/current/cart", headers={"X-API-Key": created["key"]})
+        assert r.status_code == 200
 
 
 async def test_recipe_page_head_is_injected_for_public_recipes():

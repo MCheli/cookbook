@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import secrets
 from datetime import date, datetime
 from uuid import UUID, uuid4
@@ -25,6 +23,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.security import hash_api_key
 from app.db.base import Base
 
 
@@ -69,13 +68,17 @@ class ApiKey(Base):
     id: Mapped[UUID] = _uuid_pk()
     user_id: Mapped[UUID] = _user_fk(index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # The first PREFIX_LEN characters of the key: shown in Settings, and how a request's key finds
+    # its row, since the salted hash can't be looked up directly.
     key_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    # core.security.hash_api_key (salted PBKDF2); older rows hold the legacy HMAC hex until used.
     key_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
 
     KEY_PREFIX = "ckb_"
+    PREFIX_LEN = 12
 
     @staticmethod
     def generate_key() -> str:
@@ -83,9 +86,7 @@ class ApiKey(Base):
 
     @staticmethod
     def hash_key(raw: str) -> str:
-        from app.config import settings
-
-        return hmac.new(settings.API_KEY_PEPPER.encode(), raw.encode(), hashlib.sha256).hexdigest()
+        return hash_api_key(raw)
 
 
 class Recipe(Base):
