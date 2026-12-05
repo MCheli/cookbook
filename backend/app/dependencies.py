@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 
 from fastapi import Cookie, Depends, Header, HTTPException, Response, status
@@ -9,7 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.security import decode_session_token, refreshed_access_token
+from app.core.security import (
+    decode_session_token,
+    hash_api_key,
+    refreshed_access_token,
+    verify_api_key,
+)
 from app.db.session import get_db
 from app.models import ApiKey, User
 
@@ -81,12 +87,22 @@ async def get_current_user(
 async def _user_from_api_key(db: AsyncSession, raw: str) -> User:
     if not raw.startswith(ApiKey.KEY_PREFIX):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
-    record = await db.scalar(
-        select(ApiKey).where(ApiKey.key_hash == ApiKey.hash_key(raw), ApiKey.is_active.is_(True))
+    # Hashes are salted, so the row is found by the key's prefix and then verified. A made-up key
+    # matches no prefix and costs nothing; the stretch runs off the event loop.
+    query = select(ApiKey).where(
+        ApiKey.key_prefix == raw[: ApiKey.PREFIX_LEN], ApiKey.is_active.is_(True)
     )
+    record, needs_rehash = None, False
+    for candidate in (await db.scalars(query)).all():
+        ok, needs_rehash = await asyncio.to_thread(verify_api_key, raw, candidate.key_hash)
+        if ok:
+            record = candidate
+            break
     user = await db.scalar(select(User).where(User.id == record.user_id)) if record else None
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
     if not settings.DEMO_MODE:  # the demo's sessions are read-only
         record.last_used_at = datetime.now(UTC)
+        if needs_rehash:  # a legacy row, or older parameters: store it the current way
+            record.key_hash = await asyncio.to_thread(hash_api_key, raw)
     return user

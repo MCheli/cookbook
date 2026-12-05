@@ -28,6 +28,21 @@ class ImportError_(Exception):
     pass
 
 
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _embedded_ipv4(ip: ipaddress.IPv6Address) -> ipaddress.IPv4Address | None:
+    """The IPv4 address an IPv6 transition address carries (6to4, Teredo, NAT64), if any. That is
+    where the traffic ends up, so it is the address to judge."""
+    if ip.sixtofour:
+        return ip.sixtofour
+    if ip.teredo:
+        return ip.teredo[1]  # (server, client): the client is the host behind it
+    if ip in _NAT64:
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return None
+
+
 def _public_ip(host: str, port: int) -> str:
     """The address to connect to for host, or an error if any of its addresses isn't public."""
     try:
@@ -39,8 +54,10 @@ def _public_ip(host: str, port: int) -> str:
         ip = ipaddress.ip_address(info[4][0].split("%", 1)[0])
         if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
             ip = ip.ipv4_mapped  # ::ffff:127.0.0.1 is loopback, whatever is_global says
-        if not ip.is_global or ip.is_multicast:
-            raise ImportError_("That address isn't on the public internet.")
+        inner = _embedded_ipv4(ip) if isinstance(ip, ipaddress.IPv6Address) else None
+        for candidate in (ip,) if inner is None else (ip, inner):
+            if not candidate.is_global or candidate.is_multicast:
+                raise ImportError_("That address isn't on the public internet.")
         addrs.append(ip)
     if not addrs:
         raise ImportError_("That site's address couldn't be found.")

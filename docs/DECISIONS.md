@@ -44,6 +44,15 @@ cart's + button until quantities match, and offers "Tick them off in Cookbook"
 broken unless the bookmark was installed, and on iPhone it couldn't run at all (Home Screen app
 and Amazon app can't run bookmarks). Tapping through ~10–15 items works everywhere.
 
+## 2026-12-05 — API keys stored like passwords
+
+Agent API keys (`X-API-Key`) are stored as salted PBKDF2-HMAC-SHA256 with the server pepper mixed
+in, in a self-describing `$pbkdf2-sha256$<iterations>$<salt>$<hash>` string, and looked up by the
+key's 12-character prefix before the hash is checked off the event loop. The key is already a
+256-bit random token, so the stretch is modest (100,000 iterations, about 10 ms); the point is a
+stored form that stays sound if the parameters ever need to change. Rows from before this are
+verified the old way and rewritten the first time the key is used, so no key had to be reissued.
+
 ## 2026-11-21 — Public cookbook, owner-only publishing
 **Decision:** Public pages show public, published recipes. Only `COOKBOOK_OWNER_EMAILS` can make a
 recipe public; everyone else's recipes are private to them (they can save or copy public ones).
