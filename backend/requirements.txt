@@ -40,7 +40,7 @@ click==8.5.1
     # via
     #   black
     #   uvicorn
-cryptography==50.0.2
+cryptography==51.0.0
     # via
     #   -r requirements.in
     #   authlib
