@@ -18,7 +18,7 @@ anyio==4.16.0
     #   watchfiles
 asyncpg==0.32.0
     # via -r requirements.in
-authlib==1.9.10
+authlib==1.9.11
     # via -r requirements.in
 bcrypt==4.0.1
     # via
