@@ -28,6 +28,9 @@ DEV_SECRETS_KEY = "dev-only-secrets-key-change-me"
 DEV_DB_PASSWORD = "changeme"
 _PLACEHOLDER_SECRETS = {DEV_JWT_SECRET, "CHANGE_ME_GENERATE_WITH_OPENSSL_RAND_HEX_32", ""}
 
+# bcrypt reads at most this many bytes of a password (bcrypt 5 raises on more).
+BCRYPT_MAX_PASSWORD_BYTES = 72
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -85,6 +88,13 @@ class Settings(BaseSettings):
     def _empty_to_none(cls, v):
         if v == "" or v is None:
             return None
+        return v
+
+    @field_validator("TEST_USER_PASSWORD")
+    @classmethod
+    def _password_fits_bcrypt(cls, v):
+        if v is not None and len(v.encode()) > BCRYPT_MAX_PASSWORD_BYTES:
+            raise ValueError(f"must be at most {BCRYPT_MAX_PASSWORD_BYTES} bytes (bcrypt's limit)")
         return v
 
     @property

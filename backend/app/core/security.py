@@ -10,24 +10,33 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import bcrypt
 import jwt
-from passlib.context import CryptContext
 
-from app.config import settings
+from app.config import BCRYPT_MAX_PASSWORD_BYTES, settings
 
-# bcrypt only — keep it simple, matches AGENT_INSTRUCTIONS direction.
-pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt only, called directly (passlib 1.7 can't load bcrypt >= 4.1). Hashes written by passlib
+# are plain "$2b$" (or older "$2a$") bcrypt strings, so they verify unchanged.
+#
+# bcrypt reads at most 72 bytes and bcrypt 5 raises on longer input instead of truncating it.
+# A new password over the limit is refused with a clear error; checking one is a plain non-match.
 
 
 def hash_password(password: str) -> str:
-    return pwd_ctx.hash(password)
+    secret = password.encode()
+    if len(secret) > BCRYPT_MAX_PASSWORD_BYTES:
+        raise ValueError(f"Password is longer than {BCRYPT_MAX_PASSWORD_BYTES} bytes.")
+    return bcrypt.hashpw(secret, bcrypt.gensalt()).decode()
 
 
 def verify_password(password: str, hashed: str) -> bool:
     if not hashed:
         return False
+    secret = password.encode()
+    if len(secret) > BCRYPT_MAX_PASSWORD_BYTES:
+        return False
     try:
-        return pwd_ctx.verify(password, hashed)
+        return bcrypt.checkpw(secret, hashed.encode())
     except ValueError:
         # Malformed hash, etc.
         return False

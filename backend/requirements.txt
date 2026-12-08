@@ -20,10 +20,8 @@ asyncpg==0.32.0
     # via -r requirements.in
 authlib==1.9.11
     # via -r requirements.in
-bcrypt==4.0.1
-    # via
-    #   -r requirements.in
-    #   passlib
+bcrypt==5.1.0
+    # via -r requirements.in
 black==26.10.1
     # via -r requirements.in
 brotli==1.2.1
@@ -104,8 +102,6 @@ packaging==26.3
     # via
     #   black
     #   pytest
-passlib[bcrypt]==1.7.4
-    # via -r requirements.in
 pathspec==1.1.1
     # via black
 pillow==13.0.0
