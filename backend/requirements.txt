@@ -20,7 +20,7 @@ asyncpg==0.32.0
     # via -r requirements.in
 authlib==1.9.11
     # via -r requirements.in
-bcrypt==4.0.1
+bcrypt==5.1.0
     # via
     #   -r requirements.in
     #   passlib
