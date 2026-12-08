@@ -77,6 +77,43 @@ def test_api_key_hashes_are_salted_and_verify():
     assert sec.verify_api_key(raw[:-1] + "y", legacy) == (False, True)
 
 
+def test_password_hash_round_trip():
+    from app.core import security as sec
+
+    stored = sec.hash_password("correct horse battery staple")
+    assert stored.startswith("$2b$")
+    assert stored != sec.hash_password("correct horse battery staple")  # a fresh salt each time
+    assert sec.verify_password("correct horse battery staple", stored)
+    assert not sec.verify_password("correct horse battery stapler", stored)
+    assert not sec.verify_password("", stored)
+    assert not sec.verify_password("correct horse battery staple", "")
+    assert not sec.verify_password("correct horse battery staple", "$2b$12$not-a-hash")
+
+
+def test_older_bcrypt_hashes_still_verify():
+    from app.core import security as sec
+
+    # The crypt_blowfish "$2a$" test vector, the form passlib and older libraries stored.
+    stored = "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"
+    assert sec.verify_password("U*U", stored)
+    assert not sec.verify_password("U*U*", stored)
+
+
+def test_passwords_over_bcrypts_limit():
+    from app.config import BCRYPT_MAX_PASSWORD_BYTES, Settings
+    from app.core import security as sec
+
+    at_limit = "é" * (BCRYPT_MAX_PASSWORD_BYTES // 2)  # 2 bytes each
+    assert sec.verify_password(at_limit, sec.hash_password(at_limit))
+    too_long = at_limit + "x"
+    with pytest.raises(ValueError, match="longer than 72 bytes"):
+        sec.hash_password(too_long)
+    # Checking one is a plain non-match, not an error.
+    assert not sec.verify_password(too_long, sec.hash_password(at_limit))
+    with pytest.raises(ValueError, match="at most 72 bytes"):
+        Settings(TEST_USER_PASSWORD=too_long)
+
+
 def test_ingredient_key_unchanged_for_real_names():
     assert ingredient_key("*optional* – cayenne") == "cayenne"
     assert ingredient_key("Chicken thighs (boneless, skinless), cubed") == "chicken thighs"
