@@ -12,7 +12,7 @@ Graph tags and schema.org JSON-LD injected into `index.html` by the server.
 | `models.py` | All tables (below) |
 | `dependencies.py` | Session cookie or `X-API-Key` → user; `get_optional_user` for public pages |
 | `demo.py` | Demo mode: write refusal middleware, READ ONLY transactions, startup guards |
-| `seo.py` | Only `/`, `/grocery` and public `/r/<slug>` are indexable (canonical link); the rest and the demo get `X-Robots-Tag: noindex`. `/robots.txt`, `/sitemap.xml` |
+| `seo.py` | Only `/`, `/grocery` and public `/r/<slug>` are indexable (canonical link); the rest and the demo get `X-Robots-Tag: noindex`. `/robots.txt`, `/sitemap.xml`, `/llms.txt` (main host only) |
 | `services/recipe_markdown.py` | The original markdown format, both directions |
 | `services/quantities.py`, `services/grocery.py` | Amount parsing, scaling, adding up; combining recipes into one list |
 | `services/recipes.py` | Slugs, visibility rules, serialization, schema.org JSON-LD |
