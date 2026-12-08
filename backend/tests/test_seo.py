@@ -57,6 +57,16 @@ async def test_demo_robots_has_no_sitemap_and_sitemap_is_404():
         assert r.text == "User-agent: *\nDisallow:\n"
         assert r.headers["X-Robots-Tag"] == "noindex, nofollow"
         assert (await c.get("/sitemap.xml")).status_code == 404
+        assert (await c.get("/llms.txt")).status_code == 404
+
+
+async def test_llms_txt_links_the_public_recipes():
+    async with client_for() as c:
+        r = await c.get("/llms.txt")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/markdown")
+    assert r.text.startswith("# Cookbook\n\n> ")
+    base = settings.SITE_URL.rstrip("/")
+    assert f"]({base}/r/pasta-with-sausage-cream-sauce)" in r.text
 
 
 async def test_recipe_jsonld_has_the_recommended_fields():

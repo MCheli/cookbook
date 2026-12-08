@@ -78,3 +78,25 @@ async def sitemap_xml(db: AsyncSession = Depends(get_db)):
     ]
     body = f'{_XML_DECL}<urlset xmlns="{_SITEMAP_NS}">{"".join(urls)}</urlset>\n'
     return Response(body, media_type="application/xml")
+
+
+@router.api_route("/llms.txt", methods=["GET", "HEAD"], include_in_schema=False)
+async def llms_txt(db: AsyncSession = Depends(get_db)):
+    """The llms.txt convention: a Markdown index of the public recipes for AI tools."""
+    if settings.DEMO_MODE:
+        return PlainTextResponse("Not found", status_code=404)
+    from app.models import Recipe
+    from app.services.recipes import visible_clause
+
+    rows = await db.execute(
+        select(Recipe.slug, Recipe.title, Recipe.description)
+        .where(visible_clause(None))
+        .order_by(Recipe.title)
+    )
+    lines = ["# Cookbook", "", "> A personal cookbook: public recipes with ingredients and steps."]
+    lines += ["", "## Recipes", ""]
+    for slug, title, description in rows:
+        name = re.sub(r"[\[\]\s]+", " ", title).strip()
+        note = f": {' '.join(description.split())}" if description else ""
+        lines.append(f"- [{name}]({canonical_url(f'/r/{slug}')}){note}")
+    return PlainTextResponse("\n".join(lines) + "\n", media_type="text/markdown")
