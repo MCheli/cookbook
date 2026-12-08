@@ -321,6 +321,8 @@ def jsonld(recipe: Recipe, owner_name: str | None) -> dict:
         "recipeYield": recipe.servings_text,
         "prepTime": _iso_duration(recipe.prep_minutes),
         "cookTime": _iso_duration(recipe.cook_minutes),
+        "totalTime": _iso_duration((recipe.prep_minutes or 0) + (recipe.cook_minutes or 0)),
+        "datePublished": recipe.created_at.date().isoformat() if recipe.created_at else None,
         "keywords": ", ".join(recipe.tags) or None,
         "description": recipe.description,
         "author": {"@type": "Person", "name": owner_name} if owner_name else None,

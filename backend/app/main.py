@@ -23,6 +23,8 @@ from app.core.headers import SecurityHeadersMiddleware
 from app.db.session import AsyncSessionLocal, engine
 from app.demo import DemoReadOnlyMiddleware, NoIndexMiddleware
 from app.routers import account, ai, auth, grocery, health, recipes
+from app.seo import NOINDEX, SeoNoIndexMiddleware, head_tags
+from app.seo import router as seo_router
 
 # The Home Screen web app manifest needs its JSON type (Safari ignores it otherwise).
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -84,6 +86,7 @@ app.add_middleware(
 )
 app.add_middleware(DemoReadOnlyMiddleware)
 app.add_middleware(NoIndexMiddleware)
+app.add_middleware(SeoNoIndexMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 
@@ -115,6 +118,7 @@ app.include_router(account.router, prefix="/api/me", tags=["account"])
 app.include_router(recipes.router, prefix="/api/recipes", tags=["recipes"])
 app.include_router(grocery.router, prefix="/api", tags=["grocery"])
 app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
+app.include_router(seo_router)
 
 STATIC_DIR = Path(os.environ.get("COOKBOOK_STATIC_DIR", "/app/static"))
 _RECIPE_PATH = re.compile(r"^r/([a-z0-9-]{1,160})/?$")
@@ -174,15 +178,19 @@ if STATIC_DIR.exists() and (STATIC_DIR / "index.html").exists():
         candidate = static_file(STATIC_DIR, full_path)
         if candidate:
             return FileResponse(candidate)
-        index = STATIC_DIR / "index.html"
+        page = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+        # A canonical link on public pages, a robots noindex meta on the rest (app/seo.py).
+        extra, headers = head_tags("/" + full_path), {}
         m = _RECIPE_PATH.match(full_path)
         if m and not settings.DEMO_MODE:
             head = await _recipe_head(m.group(1))
             if head:
-                page = index.read_text(encoding="utf-8")
                 page = re.sub(r"<title>.*?</title>", "", page, count=1, flags=re.S)
-                return HTMLResponse(page.replace("</head>", head + "</head>", 1))
-        return FileResponse(index)
+                extra = head + extra
+            else:  # a private or missing recipe stays out of search too
+                extra = f'<meta name="robots" content="{NOINDEX}">'
+                headers = {"X-Robots-Tag": NOINDEX}
+        return HTMLResponse(page.replace("</head>", extra + "</head>", 1), headers=headers)
 
 else:
     logger.info("Static dir %s missing; SPA not mounted (dev mode).", STATIC_DIR)
