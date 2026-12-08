@@ -6,7 +6,7 @@ annotated-doc==0.0.7
     # via fastapi
 annotated-types==0.8.0
     # via pydantic
-anthropic==2.16.0
+anthropic==2.17.0
     # via -r requirements.in
 anyio==4.16.0
     # via
@@ -38,7 +38,7 @@ click==8.5.1
     # via
     #   black
     #   uvicorn
-cryptography==51.0.0
+cryptography==51.0.1
     # via
     #   -r requirements.in
     #   authlib
@@ -51,7 +51,7 @@ docstring-parser==0.18.0
     # via anthropic
 email-validator==2.4.0
     # via pydantic
-fastapi==0.165.0
+fastapi==0.165.1
     # via -r requirements.in
 fonttools[woff]==4.68.0
     # via weasyprint
@@ -120,7 +120,7 @@ pydantic[email]==2.14.4
     #   pydantic-settings
 pydantic-core==2.50.5
     # via pydantic
-pydantic-settings==2.16.3
+pydantic-settings==2.16.4
     # via -r requirements.in
 pydyf==0.13.0
     # via weasyprint
@@ -152,7 +152,7 @@ ruff==0.17.6
     # via -r requirements.in
 sniffio==1.3.1
     # via anthropic
-sqlalchemy[asyncio]==2.1.9
+sqlalchemy[asyncio]==2.1.10
     # via
     #   -r requirements.in
     #   alembic
