@@ -90,19 +90,27 @@ app.add_middleware(SeoNoIndexMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 
+def cache_control(path: str, status: int, content_type: str) -> str | None:
+    """Vite's /assets files have content hashes in their names, so they're cached for good;
+    index.html (every SPA route) and the web app manifest are revalidated on every load so a
+    deploy shows up at once (browser, Cloudflare and the Home Screen app alike)."""
+    if path.startswith("/assets/") and status == 200:
+        return "public, max-age=31536000, immutable"
+    if path == "/manifest.webmanifest" or (
+        not path.startswith("/api/") and content_type.startswith("text/html")
+    ):
+        return "no-cache"
+    return None
+
+
 @app.middleware("http")
 async def cache_headers(request: Request, call_next):
-    """Vite's /assets files have content hashes in their names, so they're cached for good;
-    index.html is revalidated on every load so a deploy shows up at once (browser, Cloudflare
-    and the Home Screen app alike)."""
     response = await call_next(request)
-    path = request.url.path
-    if path.startswith("/assets/") and response.status_code == 200:
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    elif not path.startswith("/api/") and response.headers.get("content-type", "").startswith(
-        "text/html"
-    ):
-        response.headers["Cache-Control"] = "no-cache"
+    value = cache_control(
+        request.url.path, response.status_code, response.headers.get("content-type", "")
+    )
+    if value:
+        response.headers["Cache-Control"] = value
     return response
 
 

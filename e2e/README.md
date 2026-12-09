@@ -17,6 +17,10 @@ cd e2e && npm install && npx playwright install webkit chromium && npx playwrigh
 only `npm run dev` in `frontend/` and also runs against the live site:
 `E2E_BASE_URL=https://cookbook.markcheli.com npx playwright test select.spec.js`.
 
+`update.spec.js` (a new build reloads the page by itself, or shows the banner while you're
+typing) stubs the API too but needs a production build, whose entry script has a hash:
+`npm run build && npx vite preview --port 5173` in `frontend/`, then `npx playwright test update.spec.js`.
+
 `E2E_BASE_URL`, `E2E_EMAIL` and `E2E_PASSWORD` point it elsewhere. Full-page screenshots of each
 step land in `e2e/screenshots/`. Amazon is stubbed; `window.print` is replaced by a recorder that
 checks each print runs inside the tap, which is what iPhone Safari requires.

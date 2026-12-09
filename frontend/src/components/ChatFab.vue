@@ -27,7 +27,12 @@ watch(recipeSlug, () => (threadId.value = null))
     class="fixed inset-0 z-40 bg-black/30 sm:bg-transparent print:hidden"
     @click.self="open = false"
   >
-    <div class="absolute inset-x-0 bottom-0 flex h-[80dvh] flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-136 sm:w-104 sm:rounded-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Cooking assistant"
+      class="absolute inset-x-0 bottom-0 flex h-[80dvh] flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-136 sm:w-104 sm:rounded-2xl"
+    >
       <div class="flex items-center justify-between border-b py-1 pl-4 pr-1">
         <span class="font-semibold">✨ Cooking assistant</span>
         <div class="flex items-center gap-1 text-sm">

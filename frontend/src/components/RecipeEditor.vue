@@ -59,6 +59,7 @@ function submit() {
 <template>
   <form
     class="space-y-5"
+    data-update-hold
     @submit.prevent="submit"
   >
     <div class="grid gap-3 sm:grid-cols-[5rem_1fr_12rem]">
