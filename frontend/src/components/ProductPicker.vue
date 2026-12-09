@@ -53,7 +53,11 @@ async function addNew() {
     class="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center"
     @click.self="emit('close')"
   >
-    <div class="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      class="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl"
+    >
       <div class="mb-3 flex items-start justify-between gap-3">
         <div>
           <h3 class="font-semibold">

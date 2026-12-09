@@ -154,7 +154,10 @@ async function reopen() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl px-4 pb-24 pt-6 sm:px-6">
+  <main
+    class="mx-auto max-w-4xl px-4 pb-24 pt-6 sm:px-6"
+    :data-update-hold="aiBusy || placing || confirmingPlaced ? '' : null"
+  >
     <div
       v-if="!list"
       class="py-12 text-center text-gray-500"

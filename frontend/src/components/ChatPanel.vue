@@ -64,7 +64,10 @@ async function send(message) {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div
+    class="flex h-full min-h-0 flex-col"
+    :data-update-hold="sending || null"
+  >
     <div
       ref="scroller"
       class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"

@@ -30,6 +30,7 @@ watch(
     v-if="updateReady"
     class="flex items-center justify-center gap-3 bg-herb-700 px-3 py-2 text-sm text-white print:hidden"
     role="status"
+    data-test="update-banner"
   >
     A new version of the cookbook is available.
     <button

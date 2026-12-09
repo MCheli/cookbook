@@ -101,7 +101,10 @@ const TABS = [
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl px-4 py-6 sm:px-6">
+  <main
+    class="mx-auto max-w-4xl px-4 py-6 sm:px-6"
+    :data-update-hold="busy || draft ? '' : null"
+  >
     <h2 class="mb-4 text-2xl font-semibold text-herb-600">
       New recipe
     </h2>
