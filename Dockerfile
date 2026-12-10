@@ -2,22 +2,27 @@
 
 # ---- Stage 1: Build the Vue frontend ----
 FROM node:24.23.0-alpine AS frontend-build
+# pnpm (the version in package.json's packageManager) lives in this build stage only.
+RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 WORKDIR /app/frontend
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --include=dev --no-audit --no-fund
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
-RUN npm run build
+RUN pnpm build
 
 # ---- Stage 2: Python deps (build toolchain lives here only) ----
 FROM python:3.11.18-slim AS python-deps
-ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev \
     && rm -rf /var/lib/apt/lists/*
-# requirements.txt is the pinned lockfile, so a rebuild never pulls new library versions.
-COPY backend/requirements.txt /tmp/requirements.txt
-RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install pip==26.3 setuptools==84.2.1 \
-    && /opt/venv/bin/pip install -r /tmp/requirements.txt
+# uv.lock pins every library, so a rebuild never pulls new versions. uv is bind-mounted for this
+# one step and never lands in an image; test and lint tools (the dev group) stay out.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never UV_PYTHON=/usr/local/bin/python3.11
+WORKDIR /tmp/backend
+COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
 
 # ---- Stage 3: Runtime (no compiler, no curl) ----
 FROM python:3.11.18-slim AS runtime

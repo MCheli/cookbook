@@ -9,9 +9,10 @@ updates:
       interval: weekly
     ignore:
       # A Python minor bump changes the wheels the lockfile resolved; do those by hand.
+      # When this bumps the python patch tag, set backend/.python-version to match.
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # Stay on the current Node major (LTS line).
+      # Stay on the current Node major (LTS line). When this bumps the node tag, set .nvmrc to match.
       - dependency-name: node
         update-types: ["version-update:semver-major"]
 
@@ -23,8 +24,8 @@ updates:
       actions:
         patterns: ["*"]
 
-  # requirements.txt is the pinned lockfile compiled from requirements.in; app libraries move only here.
-  - package-ecosystem: pip
+  # backend/uv.lock pins every Python library (ranges in backend/pyproject.toml); they move only here.
+  - package-ecosystem: uv
     directories:
       - "/backend"
     schedule:
@@ -34,6 +35,7 @@ updates:
         update-types: ["minor", "patch"]
 
   # Frontend build tooling (Vite, Vitest, ESLint) and the Playwright e2e suite; one grouped PR a week.
+  # The npm ecosystem reads and updates each directory's pnpm-lock.yaml.
   - package-ecosystem: npm
     directories:
       - "/frontend"
