@@ -33,9 +33,12 @@ A read-only demo with a made-up cook runs at [cookbook-demo.markcheli.com](https
 
 ## Stack
 
-FastAPI + SQLAlchemy (async) + Postgres, Vue 3 + Vite + Tailwind, one Docker image
-(`ghcr.io/mcheli/cookbook`) published by CI from `main` and deployed by Watchtower on the
-83RR PowerEdge. Same layout and conventions as Tasks and Tallied.
+FastAPI + SQLAlchemy (async) + Alembic + PostgreSQL 16, Vue 3 + Vite + Tailwind, WeasyPrint for
+the PDFs and the Claude API for the assistant. One Docker image (`ghcr.io/mcheli/cookbook`) that
+CI publishes from `main` once tests and an image smoke test pass. It runs on Mark's homelab k3s
+cluster: Argo CD Image Updater picks up each new image and rolls it out, the demo is the same
+image in demo mode on its own database. Same layout and conventions as
+[Tasks](https://github.com/MCheli/tasks) and [Tallied](https://github.com/MCheli/tallied).
 
 ## Develop
 
@@ -58,6 +61,13 @@ Tests: `cd backend && pytest` (Postgres at `COOKBOOK_TEST_DATABASE_URL`, default
 More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DEPLOYING.md](docs/DEPLOYING.md) ·
 [docs/DECISIONS.md](docs/DECISIONS.md)
 
+## Related
+
+- [83rr-poweredge](https://github.com/MCheli/83rr-poweredge): the homelab server it runs on.
+- [83rr-control](https://github.com/MCheli/83rr-control): the homelab control page, which shows its health and can sync or restart it.
+
 ## License
 
 MIT
+
+Built by [Mark Cheli](https://www.markcheli.com/projects#cookbook).
