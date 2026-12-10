@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 // The box in a recipe card's top-right corner shows whether the recipe is picked, and tapping the
 // box picks it too. The home page is public and the API is stubbed here, so this needs only the
-// frontend (npm run dev, no backend or sign-in) and also runs against the live site.
+// frontend (pnpm dev, no backend or sign-in) and also runs against the live site.
 
 const WHITE = 'rgb(255, 255, 255)'
 const GREEN = 'rgb(45, 90, 39)' // herb-600

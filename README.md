@@ -42,21 +42,31 @@ image in demo mode on its own database. Same layout and conventions as
 
 ## Develop
 
+Needs [uv](https://docs.astral.sh/uv/), Node 24 (the version in `.nvmrc`) and pnpm 10
+(`corepack enable` picks the version pinned in `package.json`). uv installs the Python in
+`backend/.python-version` (3.11) by itself.
+
 ```bash
-# Postgres on :5433 with databases cookbook and cookbook_test, then:
-cd backend && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-cat > .env <<'ENV'
+make setup    # backend/.venv from backend/uv.lock, frontend and e2e packages from their pnpm-lock.yaml
+```
+
+Then Postgres on :5433 with databases `cookbook` and `cookbook_test`, and a `backend/.env`:
+
+```bash
+cat > backend/.env <<'ENV'
 COOKBOOK_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5433/cookbook
 COOKBOOK_OWNER_EMAILS=dev@cookbook.local
 COOKBOOK_TEST_USER_EMAIL=dev@cookbook.local
 COOKBOOK_TEST_USER_PASSWORD=dev-password
 ENV
-alembic upgrade head && uvicorn app.main:app --reload --port 8001
-cd ../frontend && npm install && npm run dev        # http://localhost:5173 (proxies /api to :8001)
+make dev      # migrations, the API on :8001 and Vite on http://localhost:5173 (proxies /api to :8001)
 ```
 
-Tests: `cd backend && pytest` (Postgres at `COOKBOOK_TEST_DATABASE_URL`, default
-`postgresql+asyncpg://postgres:postgres@localhost:5433/cookbook_test`), `cd frontend && npm test`.
+`make test` runs the backend tests (`uv run pytest`, Postgres at `COOKBOOK_TEST_DATABASE_URL`,
+default `postgresql+asyncpg://postgres:postgres@localhost:5433/cookbook_test`) and the frontend
+unit tests (`pnpm test`); `make lint` runs ruff, black and eslint, as CI does. Python libraries:
+change a range in `backend/pyproject.toml` and run `uv lock` (`uv add <pkg>` for a new one, `--dev`
+for a test tool); Node packages: `pnpm add` in `frontend/`.
 
 More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DEPLOYING.md](docs/DEPLOYING.md) ·
 [docs/DECISIONS.md](docs/DECISIONS.md)

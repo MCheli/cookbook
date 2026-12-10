@@ -68,3 +68,15 @@ key; the demo shows saved example chats and AI-made recipes.
 **Decision:** The mic uses the browser's Web Speech API. Where it isn't available (it has been
 missing in some iOS Home Screen web apps) the button points to the keyboard's dictation key.
 **Why:** Anthropic's API takes no audio; a server-side transcriber can be added if the phone needs it.
+
+## 2026-12-10 — uv and pnpm
+**Decision:** The backend is a uv project (`backend/pyproject.toml`, `backend/uv.lock`, Python from
+`backend/.python-version`), with test and lint tools in a `dev` group; the frontend and e2e use
+pnpm 10 (`packageManager` in each `package.json`, `pnpm-lock.yaml`) on the Node in `.nvmrc`.
+`make setup` installs everything. The image installs with `uv sync --frozen --no-dev` into the
+same `/opt/venv` (uv is mounted for that step only) and builds the frontend with pnpm in the build
+stage; the runtime stage is unchanged.
+**Why:** Same tooling as Mark's other repos, one setup command, one lockfile per language that the
+image, CI and Dependabot all read. The image no longer carries pytest, ruff, black or pypdf, which
+nothing in the app imports. The lockfile was resolved to exactly the versions of the old
+`requirements.txt`, and the built frontend is byte-for-byte the same.

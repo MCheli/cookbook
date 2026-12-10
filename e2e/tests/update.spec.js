@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 // The new-version check (frontend/src/lib/updateCheck.js). It needs a production build, since the
-// dev server's entry script has no hash: `npm run build && npm run preview` in frontend/, then
-// E2E_BASE_URL=http://localhost:4173 npx playwright test update.spec.js --project=iphone.
+// dev server's entry script has no hash: `pnpm build && pnpm preview` in frontend/, then
+// E2E_BASE_URL=http://localhost:4173 pnpm exec playwright test update.spec.js --project=iphone.
 // The API is stubbed and the check's fetch of '/' is answered with a page naming a newer build.
 
 // The page checks once as it loads (pageshow) and then at most every 30 s, so each test moves the
