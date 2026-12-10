@@ -1,17 +1,20 @@
 # Deploying
 
-Production runs on the 83RR PowerEdge (repo `MCheli/83rr-poweredge`, `docker-compose.yml`), behind
-the host's NGINX with the Cloudflare wildcard certificate. CI publishes `ghcr.io/mcheli/cookbook:latest`
-from `main` after tests and an image smoke test (real app and demo) pass; Watchtower deploys it.
+Production runs on the 83RR PowerEdge's k3s cluster (since December 2026; it was Docker Compose
+and Watchtower before), behind the edge NGINX with the Cloudflare wildcard certificate. The
+manifests live in a private GitOps repo that Argo CD syncs. CI publishes
+`ghcr.io/mcheli/cookbook:latest` from `main` after tests and an image smoke test (real app and
+demo) pass; Argo CD Image Updater follows the digest behind `:latest` and rolls it out (the new pod
+is Ready before the old one stops).
 
-## Containers
+## Workloads
 
-| Service | What | Notes |
+| Namespace | What | Notes |
 |---|---|---|
-| `cookbook` | the app, port 8000 | `env_file: .env`, healthcheck `/api/health` |
-| `cookbook-db` | Postgres 16, db/user `cookbook` | volume `cookbook_db_data` |
-| `cookbook-demo` | same image, `COOKBOOK_DEMO_MODE=true` | explicit environment only, never `.env`; restarted nightly to reseed |
-| `cookbook-demo-db` | Postgres 16 on an `internal` network | volume `cookbook_demo_db_data` |
+| `cookbook` | the app, port 8000 | env from a Secret created on the server; probes on `/api/health` |
+| `cookbook` | `cookbook-db`, a CloudNativePG Postgres 16 cluster, db/user `cookbook` | nightly `pg_dump` CronJob |
+| `cookbook-demo` | same image, `COOKBOOK_DEMO_MODE=true` | explicit environment only; empties, migrates and reseeds on every start, restarted nightly |
+| `cookbook-demo` | `cookbook-demo-db`, its own Postgres 16 cluster | |
 
 Migrations run on start (`alembic upgrade head`). On a fresh database the first
 `COOKBOOK_OWNER_EMAILS` address gets the 38 bundled recipes.
@@ -45,8 +48,8 @@ and `proxy_read_timeout 180s` (AI calls). `cookbook-demo.markcheli.com` proxies 
 
 ## One-time setup
 
-1. Server `.env`: the secrets above (`COOKBOOK_*`, `COOKBOOK_DEMO_*`), DB passwords.
+1. Secrets on the server: the variables above for the app, the demo's own, and the DB owner.
 2. Google Cloud console: add the redirect URI to the OAuth client.
 3. Cloudflare: proxied A record `cookbook-demo` like the other demos.
-4. Crontab: `0 8 * * * docker restart cookbook-demo` (nightly reseed).
-5. Backups: include `cookbook-db` in the nightly Postgres dumps to the NAS.
+4. Nightly reseed: a `kubectl rollout restart` of the demo from the server's crontab.
+5. Backups: the `pg_dump` CronJob writes nightly dumps that go to the NAS with the others.
