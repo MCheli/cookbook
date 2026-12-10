@@ -32,10 +32,10 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: backend/uv.lock
+      # Same uv as the Dockerfile, from PyPI at a pinned version (this repo's Actions policy
+      # doesn't run astral-sh/setup-uv). uv fetches the Python in backend/.python-version.
+      - name: Install uv
+        run: pipx install uv==0.13.13
       - name: Install backend deps
         working-directory: backend
         # Python version from backend/.python-version, exact libraries from backend/uv.lock.
@@ -58,15 +58,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          # pnpm version from packageManager in this file.
-          package_json_file: frontend/package.json
+      # Node from .nvmrc (the same 24.x as the Dockerfile's node base image). pnpm is installed
+      # at frontend/package.json's "packageManager" version (this repo's Actions policy doesn't
+      # run pnpm/action-setup).
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install pnpm
+        run: npm install -g "pnpm@$(node -p "require('./frontend/package.json').packageManager.split('@')[1]")" --no-audit --no-fund
       - working-directory: frontend
         run: pnpm install --frozen-lockfile
       - working-directory: frontend
