@@ -64,7 +64,8 @@ make dev      # migrations, the API on :8001 and Vite on http://localhost:5173 (
 
 `make test` runs the backend tests (`uv run pytest`, Postgres at `COOKBOOK_TEST_DATABASE_URL`,
 default `postgresql+asyncpg://postgres:postgres@localhost:5433/cookbook_test`) and the frontend
-unit tests (`pnpm test`); `make lint` runs ruff, black and eslint, as CI does. Python libraries:
+unit tests (`pnpm test`); `make lint` runs ruff, black and eslint, as CI does. `make e2e` runs the
+browser checks in `e2e/` against a running app, which the E2E workflow also runs on every push and PR. Python libraries:
 change a range in `backend/pyproject.toml` and run `uv lock` (`uv add <pkg>` for a new one, `--dev`
 for a test tool); Node packages: `pnpm add` in `frontend/`.
 
