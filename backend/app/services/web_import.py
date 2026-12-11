@@ -215,9 +215,7 @@ def jsonld_to_payload(node: dict, url: str) -> dict:
     method = (
         "instapot"
         if "instant pot" in blob or "pressure cook" in blob
-        else "crockpot"
-        if "slow cook" in blob or "crock" in blob
-        else "stovetop-oven"
+        else "crockpot" if "slow cook" in blob or "crock" in blob else "stovetop-oven"
     )
     return {
         "title": _text(node.get("name"))[:200] or "Imported recipe",
