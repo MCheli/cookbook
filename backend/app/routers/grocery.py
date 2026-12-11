@@ -326,7 +326,7 @@ async def list_history(db: AsyncSession = Depends(get_db), user: User = Depends(
     )
     out = []
     for lst in rows:
-        recipes = await lists_svc.order_recipes(db, lst)
+        recipes = await lists_svc.order_recipes(db, lst, user)
         out.append(
             {
                 "id": str(lst.id),

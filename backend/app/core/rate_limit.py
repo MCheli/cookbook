@@ -48,3 +48,42 @@ class FailedLoginLimiter:
 
 
 login_limiter = FailedLoginLimiter()
+
+
+class WorkLimiter:
+    """A sliding-window budget of work units per key (e.g. recipes rendered to PDF per minute).
+
+    For routes anyone can call that cost real CPU. Like the login limiter it is per worker
+    process; anonymous callers share one key, since behind the proxy they all arrive from the
+    same address.
+    """
+
+    def __init__(self, budget: int, window_seconds: float = 60) -> None:
+        self.budget = budget
+        self.window_seconds = window_seconds
+        self._spent: dict[str, deque[tuple[float, int]]] = defaultdict(deque)
+
+    def _used(self, key: str, now: float) -> int:
+        q = self._spent[key]
+        while q and now - q[0][0] > self.window_seconds:
+            q.popleft()
+        return sum(cost for _, cost in q)
+
+    def take(self, key: str, cost: int = 1) -> bool:
+        """Spend `cost` units for key if the window has room; False (nothing spent) if not."""
+        now = time.monotonic()
+        if len(self._spent) > 10_000:
+            for k in [k for k in self._spent if not self._used(k, now)]:
+                del self._spent[k]
+        if self._used(key, now) + cost > self.budget:
+            return False
+        self._spent[key].append((now, cost))
+        return True
+
+    def reset(self) -> None:
+        self._spent.clear()
+
+
+# Recipes rendered to PDF per minute per caller (cache hits are free); a 20-recipe order PDF
+# costs 20.
+pdf_limiter = WorkLimiter(budget=60)

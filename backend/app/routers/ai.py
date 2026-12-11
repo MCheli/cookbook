@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import client as ai
+from app.ai import meta as ai_meta
 from app.ai.prompts import CHAT_TASK, recipe_system
 from app.ai.schemas import AdaptResult, Ideas, ProductMatches, RecipeDraft, WeekPlan
 from app.ai.tools import TOOLS, run_tool
@@ -89,7 +90,7 @@ async def adapt_recipe(
         "change_summary": result.change_summary,
         "variant_name": result.variant_name,
         "based_on": {"id": str(recipe.id), "slug": recipe.slug, "title": recipe.title},
-        "ai_meta": {"model": ai.model_for("fast"), "prompt": payload.instruction},
+        "ai_meta": ai_meta.issue(ai.model_for("fast"), payload.instruction),
     }
 
 
@@ -137,7 +138,7 @@ async def generate_recipe(
         _raise(exc)
     return {
         "recipe": draft.model_dump(),
-        "ai_meta": {"model": ai.model_for("smart"), "prompt": payload.prompt},
+        "ai_meta": ai_meta.issue(ai.model_for("smart"), payload.prompt),
     }
 
 

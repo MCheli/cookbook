@@ -3,7 +3,11 @@ the recipe's markdown through Python-Markdown, with the same stylesheet, one rec
 
 from __future__ import annotations
 
+import hashlib
+import html as html_lib
+import json
 import re
+from collections import OrderedDict
 
 import markdown as md
 
@@ -79,15 +83,46 @@ def recipe_html(
     compact: bool = False,
     title: str | None = None,
 ) -> str:
-    body = md.markdown(markdown_text, extensions=["extra", "tables"])
+    # Recipes are user text, and Python-Markdown passes inline HTML straight through: escape it
+    # first so a recipe can't put its own markup (or anything WeasyPrint would act on) on the page.
+    # Markdown syntax doesn't use <, > or & (the recipes have no blockquotes), so it is unchanged.
+    safe = html_lib.escape(markdown_text, quote=False)
+    body = md.markdown(safe, extensions=["extra", "tables"])
     if compact:
         body = split_ingredients(body)
-    title_html = f"<h1>{title}</h1>" if title else ""
+    title_html = f"<h1>{html_lib.escape(title)}</h1>" if title else ""
     css = CSS_TEMPLATE % {"page": page, "body": body_pt, "margin": 0.4 if compact else 0.5}
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8">'
         f"<style>{css}</style></head><body>{title_html}{body}</body></html>"
     )
+
+
+_CACHE: OrderedDict[str, bytes] = OrderedDict()
+CACHE_SIZE = 64
+
+
+def cache_key(markdowns: list[str], title: str | None = None) -> str:
+    return hashlib.sha256(json.dumps([markdowns, title]).encode()).hexdigest()
+
+
+def cached_pdf(markdowns: list[str], title: str | None = None) -> bytes | None:
+    """A PDF rendered earlier from exactly this text (the same order printed twice), if kept."""
+    key = cache_key(markdowns, title)
+    pdf = _CACHE.get(key)
+    if pdf is not None:
+        _CACHE.move_to_end(key)
+    return pdf
+
+
+def render_pdf_cached(markdowns: list[str], title: str | None = None) -> bytes:
+    pdf = cached_pdf(markdowns, title)
+    if pdf is None:
+        pdf = render_pdf(markdowns, title)
+        _CACHE[cache_key(markdowns, title)] = pdf
+        while len(_CACHE) > CACHE_SIZE:
+            _CACHE.popitem(last=False)
+    return pdf
 
 
 def render_pdf(markdowns: list[str], title: str | None = None) -> bytes:

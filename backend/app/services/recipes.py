@@ -211,8 +211,9 @@ def payload_from_recipe(recipe: Recipe) -> RecipeIn:
         ingredients=[
             {"group": i.group_name, "item": i.item, "amount": i.amount} for i in recipe.ingredients
         ],
-        steps=[s.text for s in recipe.steps],
-        grocery=[g.text for g in recipe.grocery],
+        # Older rows may predate the per-line caps; trim rather than refuse to copy them.
+        steps=[s.text[:2000] for s in recipe.steps],
+        grocery=[g.text[:240] for g in recipe.grocery],
         source=(
             recipe.source
             if recipe.source in ("manual", "ai", "import", "remix", "original")

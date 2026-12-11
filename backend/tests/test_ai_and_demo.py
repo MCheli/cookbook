@@ -107,6 +107,8 @@ async def test_adapt_returns_a_version_without_saving(fake_ai):
         )
         assert r.status_code == 200
         assert r.json()["variant_name"] == "Spicier"
+        # Signed, so saving the version can keep it (and a client can't forge one).
+        assert r.json()["ai_meta"]["prompt"] == "make it spicier" and r.json()["ai_meta"]["sig"]
         sent = fake.messages.calls[0]
         assert "Pasta with Sausage Cream Sauce" in sent["messages"][0]["content"]
         assert (await c.get("/api/recipes?scope=mine")).json() == []

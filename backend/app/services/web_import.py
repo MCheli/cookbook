@@ -9,6 +9,7 @@ The server fetches the page, so the fetch is locked down: http(s) only, public a
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import json
 import re
@@ -84,7 +85,20 @@ def _pinned(url: str) -> tuple[str, dict, dict]:
     return target, {"Host": host_header}, extensions
 
 
+FETCH_DEADLINE = 30  # seconds for the whole fetch, redirects included
+
+
 async def fetch_page(url: str) -> str:
+    """The page's HTML. httpx's timeout is per read, so a server trickling bytes could hold the
+    request open for a long time; the whole fetch gets one overall deadline as well."""
+    try:
+        async with asyncio.timeout(FETCH_DEADLINE):
+            return await _fetch(url)
+    except TimeoutError:
+        raise ImportError_("That page took too long to load.") from None
+
+
+async def _fetch(url: str) -> str:
     current = url
     async with httpx.AsyncClient(
         timeout=15, follow_redirects=False, headers={"User-Agent": USER_AGENT}
@@ -201,7 +215,9 @@ def jsonld_to_payload(node: dict, url: str) -> dict:
     method = (
         "instapot"
         if "instant pot" in blob or "pressure cook" in blob
-        else "crockpot" if "slow cook" in blob or "crock" in blob else "stovetop-oven"
+        else "crockpot"
+        if "slow cook" in blob or "crock" in blob
+        else "stovetop-oven"
     )
     return {
         "title": _text(node.get("name"))[:200] or "Imported recipe",

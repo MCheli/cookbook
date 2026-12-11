@@ -118,8 +118,8 @@ def draft_to_payload(
         status="draft",
         notes=draft.notes or None,
         ingredients=[i.model_dump() for i in draft.ingredients][:80],
-        steps=draft.steps[:60],
-        grocery=draft.grocery[:40],
+        steps=[s[:2000] for s in draft.steps[:60]],
+        grocery=[g[:240] for g in draft.grocery[:40]],
         parent_id=parent_id,
         source="remix" if parent_id else "ai",
         ai_meta={
@@ -249,7 +249,7 @@ async def run_tool(
                     key=key,
                     name=item_name,
                     aisle="Other",
-                    amount_text=(args.get("amount") or None),
+                    amount_text=(str(args.get("amount") or "").strip()[:240] or None),
                     source="manual",
                     position=2000 + len(lst.items),
                 )
@@ -259,7 +259,7 @@ async def run_tool(
         return {"ok": True, "message": message}, {"type": "list", "message": message}
 
     if name == "get_cook_history":
-        limit = min(int(args.get("limit") or 20), 60)
+        limit = min(max(int(args.get("limit") or 20), 1), 60)
         rows = (
             await db.execute(
                 select(CookLog, Recipe.title, Recipe.slug)
