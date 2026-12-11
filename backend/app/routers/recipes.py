@@ -11,12 +11,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai import meta as ai_meta
+from app.core.rate_limit import pdf_limiter
 from app.db.session import get_db
 from app.dependencies import get_current_user, get_optional_user
 from app.models import CookLog, Recipe, SavedRecipe, User
 from app.schemas import Method, RecipeIn
 from app.services import recipes as svc
-from app.services.pdf import render_pdf
+from app.services.pdf import cached_pdf, render_pdf_cached
 from app.services.quantities import scale_amount
 from app.services.recipe_markdown import to_markdown
 from app.services.seed import import_markdown_recipe
@@ -143,10 +145,26 @@ async def recipes_pdf(
         _scaled_markdown(await svc.get_visible(db, s, viewer), f)
         for s, f in zip(wanted, each, strict=True)
     ]
+    return _pdf_response(markdowns, viewer, "recipes.pdf")
+
+
+def _pdf_response(markdowns: list[str], viewer: User | None, filename: str) -> Response:
+    """The PDF from the cache, or rendered if the caller's per-minute budget allows (each recipe
+    can take up to ten layout passes, and the PDF routes don't need a sign-in)."""
+    pdf = cached_pdf(markdowns)
+    if pdf is None:
+        key = f"user:{viewer.id}" if viewer else "anonymous"
+        if not pdf_limiter.take(key, len(markdowns)):
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Too many PDFs at once; try again in a minute.",
+                headers={"Retry-After": "60"},
+            )
+        pdf = render_pdf_cached(markdowns)
     return Response(
-        render_pdf(markdowns),
+        pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'inline; filename="recipes.pdf"'},
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
 
 
@@ -191,11 +209,7 @@ async def recipe_pdf(
     viewer: User | None = Depends(get_optional_user),
 ) -> Response:
     recipe = await svc.get_visible(db, slug, viewer)
-    return Response(
-        render_pdf([_scaled_markdown(recipe, factor)]),
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{recipe.slug}.pdf"'},
-    )
+    return _pdf_response([_scaled_markdown(recipe, factor)], viewer, f"{recipe.slug}.pdf")
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -211,7 +225,7 @@ async def create_recipe(
         source=payload.source if payload.source != "original" else "manual",
         source_url=payload.source_url,
         parent_id=payload.parent_id,
-        ai_meta=payload.ai_meta,
+        ai_meta=ai_meta.from_client(payload.ai_meta),  # never the client's own claim
     )
     svc.apply_payload(recipe, payload, user)
     db.add(recipe)

@@ -26,6 +26,7 @@ from app.services.grocery import (
     whole_foods_search_url,
     whole_foods_search_url_for_product,
 )
+from app.services.recipes import can_view
 
 WHOLE_FOODS_BRAND = "VUZHIFdob2xlIEZvb2Rz"
 CART_URL = f"https://www.amazon.com/cart/localmarket?almBrandId={WHOLE_FOODS_BRAND}"
@@ -64,13 +65,26 @@ async def products_by_key(db: AsyncSession, user: User) -> dict[str, Product]:
     return out
 
 
+async def _list_recipes(
+    db: AsyncSession, lst: ShoppingList, user: User
+) -> tuple[dict[UUID, Recipe], set[str]]:
+    """The list's recipes that its owner can still view, by id, and the titles of the ones they
+    can't (made private or deleted by their owner since they were added). Those drop out of the
+    list's views and rebuilds, and their titles are never shown."""
+    ids = [r.recipe_id for r in lst.recipes]
+    if not ids:
+        return {}, set()
+    visible, hidden = {}, set()
+    for r in await db.scalars(select(Recipe).where(Recipe.id.in_(ids))):
+        if can_view(r, user):
+            visible[r.id] = r
+        else:
+            hidden.add(r.title)
+    return visible, hidden - {r.title for r in visible.values()}
+
+
 async def rebuild(db: AsyncSession, lst: ShoppingList, user: User) -> None:
-    recipe_ids = [r.recipe_id for r in lst.recipes]
-    recipes = (
-        {r.id: r for r in await db.scalars(select(Recipe).where(Recipe.id.in_(recipe_ids)))}
-        if recipe_ids
-        else {}
-    )
+    recipes, _ = await _list_recipes(db, lst, user)
     lines = combine(
         [(recipes[r.recipe_id], r.servings_factor) for r in lst.recipes if r.recipe_id in recipes]
     )
@@ -162,14 +176,23 @@ def _product_out(p: Product | None) -> dict | None:
     }
 
 
+def _shown_items(lst: ShoppingList, hidden: set[str]) -> list[tuple[ShoppingListItem, list[str]]]:
+    """The list's lines with the titles to show for each. A recipe line that only came from
+    recipes the owner can no longer view is left out (the next rebuild removes it for good)."""
+    out = []
+    for item in lst.items:
+        titles = [t for t in item.recipe_titles or [] if t not in hidden]
+        if item.source == "recipe" and item.recipe_titles and not titles:
+            continue
+        out.append((item, titles))
+    return out
+
+
 async def serialize(db: AsyncSession, lst: ShoppingList, user: User) -> dict:
-    recipe_ids = [r.recipe_id for r in lst.recipes]
-    recipes = (
-        {r.id: r for r in await db.scalars(select(Recipe).where(Recipe.id.in_(recipe_ids)))}
-        if recipe_ids
-        else {}
-    )
-    product_ids = [i.product_id for i in lst.items if i.product_id]
+    recipes, hidden = await _list_recipes(db, lst, user)
+    shown = _shown_items(lst, hidden)
+    lines = [i for i, _ in shown]
+    product_ids = [i.product_id for i in lines if i.product_id]
     products = (
         {p.id: p for p in await db.scalars(select(Product).where(Product.id.in_(product_ids)))}
         if product_ids
@@ -177,8 +200,8 @@ async def serialize(db: AsyncSession, lst: ShoppingList, user: User) -> dict:
     )
 
     aisles: dict[str, list[dict]] = {}
-    for item in sorted(
-        lst.items, key=lambda i: (aisle_sort_key(i.aisle), i.position, i.name.lower())
+    for item, titles in sorted(
+        shown, key=lambda s: (aisle_sort_key(s[0].aisle), s[0].position, s[0].name.lower())
     ):
         aisles.setdefault(item.aisle, []).append(
             {
@@ -187,7 +210,7 @@ async def serialize(db: AsyncSession, lst: ShoppingList, user: User) -> dict:
                 "name": item.name,
                 "aisle": item.aisle,
                 "amount_text": item.amount_text,
-                "recipe_titles": item.recipe_titles,
+                "recipe_titles": titles,
                 "source": item.source,
                 "have": item.have,
                 "in_cart": item.in_cart,
@@ -196,7 +219,7 @@ async def serialize(db: AsyncSession, lst: ShoppingList, user: User) -> dict:
                 "search_url": whole_foods_search_url(item.name),
             }
         )
-    need = [i for i in lst.items if not i.have]
+    need = [i for i in lines if not i.have]
     return {
         "id": str(lst.id),
         "title": lst.title,
@@ -219,21 +242,19 @@ async def serialize(db: AsyncSession, lst: ShoppingList, user: User) -> dict:
         ],
         "aisles": [{"aisle": a, "items": items} for a, items in aisles.items()],
         "counts": {
-            "total": len(lst.items),
+            "total": len(lines),
             "need": len(need),
             "matched": sum(1 for i in need if i.product_id),
             "in_cart": sum(1 for i in need if i.in_cart),
         },
-        "cart": cart_manifest(lst, products),
+        "cart": cart_manifest(lines, products),
     }
 
 
-async def order_recipes(db: AsyncSession, lst: ShoppingList) -> list[dict]:
-    """The order's recipes, in order, with their scale factors (for history and printing)."""
-    ids = [r.recipe_id for r in lst.recipes]
-    found = (
-        {r.id: r for r in await db.scalars(select(Recipe).where(Recipe.id.in_(ids)))} if ids else {}
-    )
+async def order_recipes(db: AsyncSession, lst: ShoppingList, user: User) -> list[dict]:
+    """The order's recipes that `user` (its owner) can still view, in order, with their scale
+    factors (for history and printing)."""
+    found, _ = await _list_recipes(db, lst, user)
     return [
         {
             "recipe_id": str(r.recipe_id),
@@ -260,7 +281,7 @@ async def last_order(db: AsyncSession, user: User) -> dict | None:
     return {
         "id": str(lst.id),
         "ordered_at": lst.ordered_at.isoformat() if lst.ordered_at else None,
-        "recipes": await order_recipes(db, lst),
+        "recipes": await order_recipes(db, lst, user),
         "items": len(lst.items),
     }
 
@@ -269,12 +290,12 @@ def is_empty(lst: ShoppingList) -> bool:
     return not lst.recipes and not lst.items
 
 
-def cart_manifest(lst: ShoppingList, products: dict[UUID, Product]) -> dict:
+def cart_manifest(lines: list[ShoppingListItem], products: dict[UUID, Product]) -> dict:
     """What goes into the Whole Foods cart: matched lines the user still needs and hasn't
     already added (ticked in cart on the list)."""
     items, unmatched = [], []
     seen: dict[str, dict] = {}
-    for i in lst.items:
+    for i in lines:
         if i.have or i.in_cart:
             continue
         p = products.get(i.product_id) if i.product_id else None

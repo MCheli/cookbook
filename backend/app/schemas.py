@@ -13,6 +13,11 @@ Method = Literal["instapot", "crockpot", "stovetop-oven", "other"]
 # How far a recipe can be scaled (the same bounds everywhere a factor comes in).
 ServingsFactor = Annotated[float, Field(ge=0.25, le=8)]
 
+# Per-line caps on recipe text, so one request can't hand the PDF renderer megabytes to lay out.
+# The bundled recipes' longest step is ~320 characters and longest grocery line ~115.
+StepText = Annotated[str, Field(max_length=2000)]
+GroceryText = Annotated[str, Field(max_length=240)]
+
 
 class UserOut(BaseModel):
     id: UUID
@@ -48,11 +53,13 @@ class RecipeIn(BaseModel):
     status: Literal["published", "draft"] = "published"
     notes: str | None = Field(default=None, max_length=4000)
     ingredients: list[IngredientIn] = Field(default_factory=list, max_length=80)
-    steps: list[str] = Field(default_factory=list, max_length=60)
-    grocery: list[str] = Field(default_factory=list, max_length=40)
+    steps: list[StepText] = Field(default_factory=list, max_length=60)
+    grocery: list[GroceryText] = Field(default_factory=list, max_length=40)
     parent_id: UUID | None = None
     source: Literal["manual", "ai", "import", "remix", "original"] = "manual"
     source_url: str | None = Field(default=None, max_length=2000)
+    # Who wrote an AI recipe. Server-side code sets it; the API routes ignore what a client sends
+    # (they accept only what the AI endpoints issued and signed, see app.ai.meta).
     ai_meta: dict | None = None
 
     @field_validator("source_url")

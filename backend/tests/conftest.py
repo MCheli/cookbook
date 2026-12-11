@@ -26,11 +26,13 @@ import pytest  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.config import settings  # noqa: E402
+from app.core.rate_limit import pdf_limiter  # noqa: E402
 from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import AsyncSessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
+from app.services.pdf import _CACHE as pdf_cache  # noqa: E402
 from app.services.seed import run_startup_seed  # noqa: E402
 
 
@@ -41,6 +43,8 @@ async def fresh_db():
         await conn.execute(text("CREATE SCHEMA public"))
         await conn.run_sync(Base.metadata.create_all)
     settings.DEMO_MODE = False
+    pdf_limiter.reset()
+    pdf_cache.clear()
     await run_startup_seed()
     yield
     settings.DEMO_MODE = False
