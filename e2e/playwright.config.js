@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Browser checks of the order flow on a phone (iPhone Safari's engine, Android Chrome) and a
-// computer, against a local stack started by run.sh (or E2E_BASE_URL). Not run in CI: they need
-// browsers and a database. Screenshots land in screenshots/ for a person (or Claude) to look at.
+// computer, against a local stack (`make dev`, or E2E_BASE_URL). CI runs them in e2e.yml against the
+// backend serving the production build. Screenshots land in screenshots/ for a person (or Claude) to look at.
 export default defineConfig({
   testDir: './tests',
   timeout: 60_000,

@@ -2,7 +2,9 @@
 
 The order flow in a real browser engine, as a phone (iPhone 15 on WebKit, Pixel 7 on Chromium)
 and as a computer: picking recipes, the Whole Foods buttons, printing, placing an order,
-undoing it and starting a second one. Not run in CI (they need browsers and a database).
+undoing it and starting a second one. `.github/workflows/e2e.yml` runs them on every push and PR to
+main, against the production build served by the backend on :8000 with a throwaway Postgres, and
+uploads the Playwright report when they fail.
 
 ```bash
 # 1. A database and the app with the dev password user (see the main README):
