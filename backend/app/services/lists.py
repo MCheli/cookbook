@@ -15,7 +15,7 @@ from datetime import date
 from urllib.parse import quote
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Product, Recipe, ShoppingList, ShoppingListItem, User
@@ -36,12 +36,28 @@ def product_url(asin: str) -> str:
     return f"https://www.amazon.com/dp/{asin}?fpw=alm&almBrandId={WHOLE_FOODS_BRAND}"
 
 
-async def current_list(db: AsyncSession, user: User) -> ShoppingList:
-    lst = await db.scalar(
+async def _lock_orders(db: AsyncSession, user: User) -> None:
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"shopping-list:{user.id}"},
+    )
+
+
+async def current_list(db: AsyncSession, user: User, *, lock: bool = False) -> ShoppingList:
+    """The user's active order, made on first use. Anything that changes an order passes
+    `lock=True`: the user's order writes then run one after another (the lock lasts until the
+    request's transaction ends), so each one reads the order as the one before left it."""
+    active = (
         select(ShoppingList)
         .where(ShoppingList.user_id == user.id, ShoppingList.status == "active")
         .order_by(ShoppingList.created_at.desc())
     )
+    if lock:
+        await _lock_orders(db, user)
+    lst = await db.scalar(active)
+    if lst is None and not lock:  # two first requests at once must not both start an order
+        await _lock_orders(db, user)
+        lst = await db.scalar(active)
     if lst is None:
         lst = ShoppingList(
             user_id=user.id,

@@ -64,7 +64,7 @@ async def ai_status(user: User = Depends(get_current_user)) -> dict:
 async def adapt_recipe(
     recipe_id: UUID,
     payload: AdaptIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     """'I'm missing heavy cream', 'make it spicier', 'Instant Pot version', 'serves 2'.
@@ -96,7 +96,9 @@ async def adapt_recipe(
 
 @router.post("/ideas")
 async def brainstorm(
-    payload: PromptIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: PromptIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     titles = list(await db.scalars(select(Recipe.slug).where(recipes_svc.visible_clause(user))))
     system = recipe_system(
@@ -118,7 +120,9 @@ async def brainstorm(
 
 @router.post("/generate")
 async def generate_recipe(
-    payload: PromptIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: PromptIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     """A full recipe from a prompt or a picked idea. Returned for review, not saved."""
     system = recipe_system(
@@ -144,7 +148,9 @@ async def generate_recipe(
 
 @router.post("/import-url")
 async def import_url(
-    payload: UrlIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: UrlIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     """schema.org JSON-LD when the page has it (no AI, no key needed); otherwise Claude reads it."""
     try:
@@ -185,7 +191,7 @@ async def import_url(
 @router.post("/import-photo")
 async def import_photo(
     file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     """A photo of a cookbook page or recipe card."""
@@ -223,7 +229,7 @@ async def import_photo(
 @router.post("/suggest-week")
 async def suggest_week(
     payload: PromptIn | None = None,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     recipes = list(
@@ -289,7 +295,7 @@ async def suggest_week(
 
 @router.post("/match-products")
 async def match_products(
-    db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
 ):
     """Suggest catalog products for this week's unmatched lines. The cook applies them."""
     lst = await lists_svc.current_list(db, user)
@@ -357,7 +363,9 @@ def _thread_out(t: ChatThread) -> dict:
 
 
 @router.get("/chat/threads")
-async def list_threads(db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
+async def list_threads(
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
+):
     rows = await db.scalars(
         select(ChatThread)
         .where(ChatThread.user_id == user.id)
@@ -371,7 +379,9 @@ async def list_threads(db: AsyncSession = Depends(get_db), user: User = Depends(
 
 @router.get("/chat/threads/{thread_id}")
 async def get_thread(
-    thread_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    thread_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     t = await db.scalar(
         select(ChatThread).where(ChatThread.id == thread_id, ChatThread.user_id == user.id)
@@ -383,7 +393,9 @@ async def get_thread(
 
 @router.delete("/chat/threads/{thread_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_thread(
-    thread_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    thread_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     t = await db.scalar(
         select(ChatThread).where(ChatThread.id == thread_id, ChatThread.user_id == user.id)
@@ -398,7 +410,9 @@ def _blocks(response) -> list[dict]:
 
 @router.post("/chat")
 async def chat(
-    payload: ChatIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: ChatIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     if not user.anthropic_key_enc:
         _raise(ai.NoKeyError())

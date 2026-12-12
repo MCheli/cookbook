@@ -80,7 +80,7 @@ async def list_recipes(
     method: Method | None = None,
     tag: str | None = None,
     scope: str = Query("all", pattern="^(all|mine|saved|public)$"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     viewer: User | None = Depends(get_optional_user),
 ) -> list[dict]:
     query = select(Recipe).where(svc.visible_clause(viewer if scope != "public" else None))
@@ -113,7 +113,8 @@ async def list_recipes(
 
 @router.get("/tags")
 async def list_tags(
-    db: AsyncSession = Depends(get_db), viewer: User | None = Depends(get_optional_user)
+    db: AsyncSession = Depends(get_db, scope="function"),
+    viewer: User | None = Depends(get_optional_user),
 ):
     tags = await db.scalars(select(Recipe.tags).where(svc.visible_clause(viewer)))
     return sorted({t for row in tags for t in row})
@@ -124,7 +125,7 @@ async def recipes_pdf(
     slugs: str,
     factor: float = Query(1.0, ge=0.25, le=8),
     factors: str | None = None,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     viewer: User | None = Depends(get_optional_user),
 ) -> Response:
     """One PDF, one recipe per page: what the grocery skill prints for an order. `factors`
@@ -145,10 +146,10 @@ async def recipes_pdf(
         _scaled_markdown(await svc.get_visible(db, s, viewer), f)
         for s, f in zip(wanted, each, strict=True)
     ]
-    return _pdf_response(markdowns, viewer, "recipes.pdf")
+    return await _pdf_response(markdowns, viewer, "recipes.pdf")
 
 
-def _pdf_response(markdowns: list[str], viewer: User | None, filename: str) -> Response:
+async def _pdf_response(markdowns: list[str], viewer: User | None, filename: str) -> Response:
     """The PDF from the cache, or rendered if the caller's per-minute budget allows (each recipe
     can take up to ten layout passes, and the PDF routes don't need a sign-in)."""
     pdf = cached_pdf(markdowns)
@@ -160,7 +161,7 @@ def _pdf_response(markdowns: list[str], viewer: User | None, filename: str) -> R
                 "Too many PDFs at once; try again in a minute.",
                 headers={"Retry-After": "60"},
             )
-        pdf = render_pdf_cached(markdowns)
+        pdf = await render_pdf_cached(markdowns)
     return Response(
         pdf,
         media_type="application/pdf",
@@ -179,14 +180,18 @@ def _scaled_markdown(recipe: Recipe, factor: float) -> str:
 
 @router.get("/{slug}")
 async def get_recipe(
-    slug: str, db: AsyncSession = Depends(get_db), viewer: User | None = Depends(get_optional_user)
+    slug: str,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    viewer: User | None = Depends(get_optional_user),
 ):
     return await _detail(db, await svc.get_visible(db, slug, viewer), viewer)
 
 
 @router.get("/{slug}/markdown", response_class=PlainTextResponse)
 async def recipe_markdown(
-    slug: str, db: AsyncSession = Depends(get_db), viewer: User | None = Depends(get_optional_user)
+    slug: str,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    viewer: User | None = Depends(get_optional_user),
 ):
     recipe = await svc.get_visible(db, slug, viewer)
     return PlainTextResponse(svc.recipe_markdown(recipe), media_type="text/markdown; charset=utf-8")
@@ -194,7 +199,9 @@ async def recipe_markdown(
 
 @router.get("/{slug}/jsonld")
 async def recipe_jsonld(
-    slug: str, db: AsyncSession = Depends(get_db), viewer: User | None = Depends(get_optional_user)
+    slug: str,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    viewer: User | None = Depends(get_optional_user),
 ):
     recipe = await svc.get_visible(db, slug, viewer)
     owner = await db.get(User, recipe.owner_id)
@@ -205,16 +212,18 @@ async def recipe_jsonld(
 async def recipe_pdf(
     slug: str,
     factor: float = Query(1.0, ge=0.25, le=8),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     viewer: User | None = Depends(get_optional_user),
 ) -> Response:
     recipe = await svc.get_visible(db, slug, viewer)
-    return _pdf_response([_scaled_markdown(recipe, factor)], viewer, f"{recipe.slug}.pdf")
+    return await _pdf_response([_scaled_markdown(recipe, factor)], viewer, f"{recipe.slug}.pdf")
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_recipe(
-    payload: RecipeIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: RecipeIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     if payload.parent_id:
         parent = await svc.get_visible(db, str(payload.parent_id), user)
@@ -238,7 +247,7 @@ async def create_recipe(
 async def update_recipe(
     recipe_id: UUID,
     payload: RecipeIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     recipe = await svc.get_own(db, recipe_id, user)
@@ -253,7 +262,9 @@ async def update_recipe(
 
 @router.delete("/{recipe_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_recipe(
-    recipe_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    recipe_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     recipe = await svc.get_own(db, recipe_id, user)
     recipe.deleted_at = datetime.now(UTC)
@@ -261,7 +272,9 @@ async def delete_recipe(
 
 @router.post("/{recipe_id}/copy", status_code=status.HTTP_201_CREATED)
 async def copy_recipe(
-    recipe_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    recipe_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     """Make a private, editable copy (a variant linked to the original)."""
     original = await svc.get_visible(db, str(recipe_id), user)
@@ -283,7 +296,9 @@ async def copy_recipe(
 
 @router.put("/{recipe_id}/save", status_code=status.HTTP_204_NO_CONTENT)
 async def save_recipe(
-    recipe_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    recipe_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     recipe = await svc.get_visible(db, str(recipe_id), user)
     if not await db.get(SavedRecipe, (user.id, recipe.id)):
@@ -292,7 +307,9 @@ async def save_recipe(
 
 @router.delete("/{recipe_id}/save", status_code=status.HTTP_204_NO_CONTENT)
 async def unsave_recipe(
-    recipe_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    recipe_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     row = await db.get(SavedRecipe, (user.id, recipe_id))
     if row:
@@ -307,7 +324,7 @@ class MarkdownImport(BaseModel):
 @router.post("/import/markdown", status_code=status.HTTP_201_CREATED)
 async def import_markdown(
     payload: MarkdownImport,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     """Add a recipe written in the cookbook's original markdown format."""

@@ -48,7 +48,7 @@ def _check_key_with_anthropic(key: str) -> None:
 async def set_anthropic_key(
     payload: AnthropicKeyIn,
     user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     key = payload.key.strip()
     if not key.startswith("sk-ant-"):
@@ -62,7 +62,7 @@ async def set_anthropic_key(
 
 @router.delete("/anthropic-key", response_model=UserOut)
 async def delete_anthropic_key(
-    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")
 ):
     user.anthropic_key_enc = None
     user.anthropic_key_last4 = None
@@ -74,7 +74,7 @@ async def delete_anthropic_key(
 async def set_preferences(
     payload: PreferencesIn,
     user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     user.preferences = {k: v for k, v in payload.model_dump().items() if v not in (None, "")}
     await db.flush()
@@ -83,7 +83,7 @@ async def set_preferences(
 
 @router.get("/usage")
 async def ai_usage(
-    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")
 ) -> dict:
     """This month's AI use on the user's own key (an estimate; Anthropic's console is the bill)."""
     start = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -117,7 +117,9 @@ async def ai_usage(
 
 
 @router.get("/api-keys", response_model=list[ApiKeyOut])
-async def list_api_keys(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def list_api_keys(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db, scope="function")
+):
     rows = await db.scalars(
         select(ApiKey).where(ApiKey.user_id == user.id).order_by(ApiKey.created_at.desc())
     )
@@ -128,7 +130,7 @@ async def list_api_keys(user: User = Depends(get_current_user), db: AsyncSession
 async def create_api_key(
     payload: ApiKeyCreate,
     user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     raw = ApiKey.generate_key()
     record = ApiKey(
@@ -145,7 +147,9 @@ async def create_api_key(
 
 @router.delete("/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_api_key(
-    key_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    key_id: UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     record = await db.scalar(select(ApiKey).where(ApiKey.id == key_id, ApiKey.user_id == user.id))
     if not record:
