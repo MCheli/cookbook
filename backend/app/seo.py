@@ -61,7 +61,7 @@ async def robots_txt():
 
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
-async def sitemap_xml(db: AsyncSession = Depends(get_db)):
+async def sitemap_xml(db: AsyncSession = Depends(get_db, scope="function")):
     if settings.DEMO_MODE:
         return PlainTextResponse("Not found", status_code=404)
     from app.models import Recipe
@@ -81,7 +81,7 @@ async def sitemap_xml(db: AsyncSession = Depends(get_db)):
 
 
 @router.api_route("/llms.txt", methods=["GET", "HEAD"], include_in_schema=False)
-async def llms_txt(db: AsyncSession = Depends(get_db)):
+async def llms_txt(db: AsyncSession = Depends(get_db, scope="function")):
     """The llms.txt convention: a Markdown index of the public recipes for AI tools."""
     if settings.DEMO_MODE:
         return PlainTextResponse("Not found", status_code=404)

@@ -66,7 +66,7 @@ async def get_optional_user(
     response: Response,
     session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> User | None:
     """Public pages: the visitor if signed in, else None. A bad API key is still a 401."""
     return await _resolve(response, session, x_api_key, db)
@@ -76,7 +76,7 @@ async def get_current_user(
     response: Response,
     session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> User:
     user = await _resolve(response, session, x_api_key, db)
     if not user:

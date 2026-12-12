@@ -45,7 +45,7 @@ router = APIRouter()
 @router.post("/grocery/preview")
 async def grocery_preview(
     payload: GroceryPreviewIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     viewer: User | None = Depends(get_optional_user),
 ) -> dict:
     """The original site's flow: pick recipes, get one combined list with Whole Foods links."""
@@ -86,7 +86,7 @@ async def _list_response(db: AsyncSession, lst: ShoppingList, user: User) -> dic
 
 @router.get("/lists/current")
 async def get_current_list(
-    db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
 ):
     lst = await lists_svc.current_list(db, user)
     if not settings.DEMO_MODE:  # the demo's sessions are read-only
@@ -95,7 +95,9 @@ async def get_current_list(
 
 
 @router.get("/lists/current/cart")
-async def get_cart(db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
+async def get_cart(
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
+):
     """For agents (X-API-Key) and the cart loader: ASINs and quantities to add."""
     lst = await lists_svc.current_list(db, user)
     return (await lists_svc.serialize(db, lst, user))["cart"]
@@ -104,11 +106,11 @@ async def get_cart(db: AsyncSession = Depends(get_db), user: User = Depends(get_
 @router.post("/lists/current/recipes")
 async def add_list_recipe(
     payload: ListRecipeIn,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     recipe = await recipes_svc.get_visible(db, str(payload.recipe_id), user)
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=True)
     existing = next((r for r in lst.recipes if r.recipe_id == recipe.id), None)
     if existing:
         existing.servings_factor = payload.servings_factor
@@ -130,10 +132,10 @@ async def add_list_recipe(
 async def patch_list_recipe(
     recipe_id: UUID,
     payload: ListRecipePatch,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=True)
     row = next((r for r in lst.recipes if r.recipe_id == recipe_id), None)
     if not row:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That recipe isn't on the list")
@@ -144,9 +146,11 @@ async def patch_list_recipe(
 
 @router.delete("/lists/current/recipes/{recipe_id}")
 async def remove_list_recipe(
-    recipe_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    recipe_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=True)
     lst.recipes = [r for r in lst.recipes if r.recipe_id != recipe_id]
     await db.flush()
     await lists_svc.rebuild(db, lst, user)
@@ -154,8 +158,10 @@ async def remove_list_recipe(
 
 
 @router.post("/lists/current/regulars")
-async def add_regulars(db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
-    lst = await lists_svc.current_list(db, user)
+async def add_regulars(
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
+):
+    lst = await lists_svc.current_list(db, user, lock=True)
     await lists_svc.add_regulars(db, lst, user)
     return await _list_response(db, lst, user)
 
@@ -169,9 +175,11 @@ async def _own_product(db: AsyncSession, user: User, product_id: UUID) -> Produc
 
 @router.post("/lists/current/items")
 async def add_list_item(
-    payload: ListItemIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: ListItemIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=True)
     key = lists_svc.manual_key(payload.name)
     if any(i.key == key for i in lst.items):
         raise HTTPException(status.HTTP_409_CONFLICT, "That's already on the list")
@@ -199,10 +207,10 @@ async def add_list_item(
 async def patch_list_item(
     item_id: UUID,
     payload: ListItemPatch,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=True)
     item = next((i for i in lst.items if i.id == item_id), None)
     if not item:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
@@ -230,9 +238,11 @@ async def patch_list_item(
 
 @router.delete("/lists/current/items/{item_id}")
 async def delete_list_item(
-    item_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    item_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=True)
     item = next((i for i in lst.items if i.id == item_id), None)
     if not item:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
@@ -245,9 +255,11 @@ async def delete_list_item(
 
 
 @router.post("/lists/current/complete")
-async def complete_list(db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
+async def complete_list(
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
+):
     """The order was placed: move it to history and start a fresh, empty one."""
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=True)
     if lists_svc.is_empty(lst):
         raise HTTPException(status.HTTP_409_CONFLICT, "This order is empty.")
     lst.status, lst.ordered_at = "ordered", datetime.now(UTC)
@@ -258,13 +270,15 @@ async def complete_list(db: AsyncSession = Depends(get_db), user: User = Depends
 
 @router.post("/lists/{list_id}/reopen")
 async def reopen_list(
-    list_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    list_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     """Undo "I placed this order": make a past order current again, if the new one is still empty."""
+    current = await lists_svc.current_list(db, user, lock=True)
     old = await db.get(ShoppingList, list_id)
     if old is None or old.user_id != user.id or old.status != "ordered":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
-    current = await lists_svc.current_list(db, user)
     if not lists_svc.is_empty(current):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -277,8 +291,10 @@ async def reopen_list(
 
 
 @router.post("/lists/current/clear")
-async def clear_list(db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
-    lst = await lists_svc.current_list(db, user)
+async def clear_list(
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
+):
+    lst = await lists_svc.current_list(db, user, lock=True)
     lst.recipes, lst.items = [], []
     await db.flush()
     return await _list_response(db, lst, user)
@@ -286,7 +302,9 @@ async def clear_list(db: AsyncSession = Depends(get_db), user: User = Depends(ge
 
 @router.get("/lists/{list_id}/print")
 async def list_print(
-    list_id: str, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    list_id: str,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     """Every recipe of an order (current or past) in full, scaled factor included, so the page can
     print them straight from the tap (an iPhone won't print after waiting on the network)."""
@@ -317,7 +335,9 @@ async def list_print(
 
 
 @router.get("/lists/history")
-async def list_history(db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)):
+async def list_history(
+    db: AsyncSession = Depends(get_db, scope="function"), user: User = Depends(get_current_user)
+):
     rows = await db.scalars(
         select(ShoppingList)
         .where(ShoppingList.user_id == user.id, ShoppingList.status == "ordered")
@@ -373,7 +393,7 @@ def _clean_keys(keys: list[str]) -> list[str]:
 async def list_products(
     q: str | None = None,
     regulars: bool = False,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     query = select(Product).where(Product.user_id == user.id)
@@ -394,7 +414,9 @@ async def list_products(
 
 @router.post("/products", status_code=status.HTTP_201_CREATED)
 async def upsert_product(
-    payload: ProductIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: ProductIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     p = await db.scalar(
         select(Product).where(Product.user_id == user.id, Product.asin == payload.asin)
@@ -417,7 +439,7 @@ async def upsert_product(
 async def patch_product(
     product_id: UUID,
     payload: ProductPatch,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     p = await _own_product(db, user, product_id)
@@ -429,14 +451,18 @@ async def patch_product(
 
 @router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_product(
-    product_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    product_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     await db.delete(await _own_product(db, user, product_id))
 
 
 @router.post("/products/purchases")
 async def record_purchases(
-    payload: PurchasesIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: PurchasesIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     """Order history in bulk (an agent reading Whole Foods order pages). Safe to send twice:
     a product counts each distinct order date once."""
@@ -480,7 +506,7 @@ async def record_purchases(
 @router.get("/cooklog")
 async def get_cooklog(
     limit: int = Query(50, le=200),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     user: User = Depends(get_current_user),
 ):
     rows = (
@@ -509,7 +535,9 @@ async def get_cooklog(
 
 @router.post("/cooklog", status_code=status.HTTP_201_CREATED)
 async def add_cooklog(
-    payload: CookLogIn, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    payload: CookLogIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     recipe = await recipes_svc.get_visible(db, str(payload.recipe_id), user)
     entry = CookLog(
@@ -531,7 +559,9 @@ async def add_cooklog(
 
 @router.delete("/cooklog/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_cooklog(
-    entry_id: UUID, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+    entry_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: User = Depends(get_current_user),
 ):
     entry = await db.scalar(
         select(CookLog).where(CookLog.id == entry_id, CookLog.user_id == user.id)

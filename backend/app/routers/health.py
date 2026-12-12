@@ -18,7 +18,7 @@ async def health() -> dict[str, str]:
 
 
 @router.get("/health/db")
-async def health_db(db: AsyncSession = Depends(get_db)):
+async def health_db(db: AsyncSession = Depends(get_db, scope="function")):
     try:
         await db.execute(text("SELECT 1"))
     except Exception:

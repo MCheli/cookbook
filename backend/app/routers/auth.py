@@ -63,7 +63,9 @@ async def me(user: User = Depends(get_current_user)) -> UserOut:
 
 
 @router.post("/login", response_model=UserOut)
-async def login(payload: LoginRequest, response: Response, db: AsyncSession = Depends(get_db)):
+async def login(
+    payload: LoginRequest, response: Response, db: AsyncSession = Depends(get_db, scope="function")
+):
     """Local development only (COOKBOOK_TEST_USER_*). Hidden when Google is configured."""
     if settings.DEMO_MODE or not settings.TEST_USER_EMAIL:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
@@ -79,7 +81,7 @@ async def login(payload: LoginRequest, response: Response, db: AsyncSession = De
 
 
 @router.post("/demo", response_model=UserOut)
-async def demo_login(response: Response, db: AsyncSession = Depends(get_db)):
+async def demo_login(response: Response, db: AsyncSession = Depends(get_db, scope="function")):
     if not settings.DEMO_MODE:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     user = await db.scalar(select(User).where(User.email == settings.DEMO_USER_EMAIL))
@@ -115,7 +117,7 @@ def _sign_in_failed(reason: str) -> RedirectResponse:
 
 
 @router.get("/google/callback", name="google_callback")
-async def google_callback(request: Request, db: AsyncSession = Depends(get_db)):
+async def google_callback(request: Request, db: AsyncSession = Depends(get_db, scope="function")):
     """Anyone with a verified Google account may sign in. Each user's data is their own, and AI
     runs only on the user's own Anthropic key, so a new account can't spend anyone else's money."""
     oauth = oauth_client()

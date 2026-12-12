@@ -198,7 +198,7 @@ async def run_tool(
             "based_on": parent.title if parent else None,
         }
 
-    lst = await lists_svc.current_list(db, user)
+    lst = await lists_svc.current_list(db, user, lock=name != "get_shopping_list")
 
     if name == "get_shopping_list":
         data = await lists_svc.serialize(db, lst, user)
