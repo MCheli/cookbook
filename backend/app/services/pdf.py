@@ -3,6 +3,7 @@ the recipe's markdown through Python-Markdown, with the same stylesheet, one rec
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html as html_lib
 import json
@@ -115,13 +116,19 @@ def cached_pdf(markdowns: list[str], title: str | None = None) -> bytes | None:
     return pdf
 
 
-def render_pdf_cached(markdowns: list[str], title: str | None = None) -> bytes:
-    pdf = cached_pdf(markdowns, title)
-    if pdf is None:
-        pdf = render_pdf(markdowns, title)
-        _CACHE[cache_key(markdowns, title)] = pdf
-        while len(_CACHE) > CACHE_SIZE:
-            _CACHE.popitem(last=False)
+# One render at a time per worker, on a thread: laying out a page is slow, CPU-bound work, and on
+# the event loop it would hold up every other request (the health check included).
+_RENDERING = asyncio.Lock()
+
+
+async def render_pdf_cached(markdowns: list[str], title: str | None = None) -> bytes:
+    async with _RENDERING:
+        pdf = cached_pdf(markdowns, title)  # the request ahead may have rendered this very PDF
+        if pdf is None:
+            pdf = await asyncio.to_thread(render_pdf, markdowns, title)
+            _CACHE[cache_key(markdowns, title)] = pdf
+            while len(_CACHE) > CACHE_SIZE:
+                _CACHE.popitem(last=False)
     return pdf
 
 

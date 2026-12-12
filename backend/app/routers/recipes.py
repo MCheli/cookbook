@@ -146,10 +146,10 @@ async def recipes_pdf(
         _scaled_markdown(await svc.get_visible(db, s, viewer), f)
         for s, f in zip(wanted, each, strict=True)
     ]
-    return _pdf_response(markdowns, viewer, "recipes.pdf")
+    return await _pdf_response(markdowns, viewer, "recipes.pdf")
 
 
-def _pdf_response(markdowns: list[str], viewer: User | None, filename: str) -> Response:
+async def _pdf_response(markdowns: list[str], viewer: User | None, filename: str) -> Response:
     """The PDF from the cache, or rendered if the caller's per-minute budget allows (each recipe
     can take up to ten layout passes, and the PDF routes don't need a sign-in)."""
     pdf = cached_pdf(markdowns)
@@ -161,7 +161,7 @@ def _pdf_response(markdowns: list[str], viewer: User | None, filename: str) -> R
                 "Too many PDFs at once; try again in a minute.",
                 headers={"Retry-After": "60"},
             )
-        pdf = render_pdf_cached(markdowns)
+        pdf = await render_pdf_cached(markdowns)
     return Response(
         pdf,
         media_type="application/pdf",
@@ -216,7 +216,7 @@ async def recipe_pdf(
     viewer: User | None = Depends(get_optional_user),
 ) -> Response:
     recipe = await svc.get_visible(db, slug, viewer)
-    return _pdf_response([_scaled_markdown(recipe, factor)], viewer, f"{recipe.slug}.pdf")
+    return await _pdf_response([_scaled_markdown(recipe, factor)], viewer, f"{recipe.slug}.pdf")
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
