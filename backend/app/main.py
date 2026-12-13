@@ -19,6 +19,7 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import check_production_settings, settings
+from app.core.csrf import CSRFMiddleware
 from app.core.headers import SecurityHeadersMiddleware
 from app.db.session import AsyncSessionLocal, engine
 from app.demo import DemoReadOnlyMiddleware, NoIndexMiddleware
@@ -84,6 +85,8 @@ app.add_middleware(
     https_only=settings.COOKIE_SECURE,
     same_site="lax",
 )
+# Refuses POST/PUT/PATCH/DELETE that a browser says came from another site (app/core/csrf.py).
+app.add_middleware(CSRFMiddleware)
 app.add_middleware(DemoReadOnlyMiddleware)
 app.add_middleware(NoIndexMiddleware)
 app.add_middleware(SeoNoIndexMiddleware)
