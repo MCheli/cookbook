@@ -11,6 +11,7 @@ Graph tags and schema.org JSON-LD injected into `index.html` by the server.
 | `config.py` | Settings, `COOKBOOK_` prefix; production refuses public default secrets |
 | `models.py` | All tables (below) |
 | `dependencies.py` | Session cookie or `X-API-Key` → user; `get_optional_user` for public pages |
+| `core/csrf.py` | Refuses POST/PUT/PATCH/DELETE that the browser marks as cross-site (`Sec-Fetch-Site`, else `Origin`), beyond the SameSite=Lax cookie; `COOKBOOK_ALLOWED_ORIGINS` and `SITE_URL` are trusted; requests with neither header (API-key scripts) pass |
 | `demo.py` | Demo mode: write refusal middleware, READ ONLY transactions, startup guards |
 | `seo.py` | Only `/`, `/grocery` and public `/r/<slug>` are indexable (canonical link); the rest and the demo get `X-Robots-Tag: noindex`. `/robots.txt`, `/sitemap.xml`, `/llms.txt` (main host only) |
 | `services/recipe_markdown.py` | The original markdown format, both directions |
