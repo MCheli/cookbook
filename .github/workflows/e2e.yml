@@ -80,6 +80,8 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium webkit
+      # Startup seeds the bundled recipes, which took ~33 s on a busy
+      # server runner (Dec 16), so wait up to 90 s for the health check.
       - name: Start the app on :8000
         working-directory: backend
         env:
@@ -87,7 +89,7 @@ jobs:
         run: |
           uv run --frozen alembic upgrade head
           nohup uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/app.log" 2>&1 &
-          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/api/health && exit 0; sleep 1; done
+          for _ in $(seq 1 90); do curl -fsS http://127.0.0.1:8000/api/health && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/app.log"; exit 1
       - name: Run the e2e suite
         working-directory: e2e
