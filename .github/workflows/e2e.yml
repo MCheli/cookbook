@@ -17,9 +17,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Jobs run on the self-hosted runners on Mark's R630 (label r630, free). A pull request
+# from a fork runs on GitHub's runners instead, so an outside contributor's code never
+# runs on the server (MCheli/.github README, "Runs, permissions and cost").
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork == true && 'ubuntu-latest' || 'r630' }}
     timeout-minutes: 20
     services:
       postgres:
@@ -47,7 +50,15 @@ jobs:
       # uv and pnpm installed as in ci.yml (this repo's Actions policy doesn't run
       # astral-sh/setup-uv or pnpm/action-setup).
       - name: Install uv
-        run: pipx install uv==0.13.13
+        # GitHub's runners have pipx; the self-hosted runner image doesn't, so there uv comes from
+        # its release tarball, checked against the pinned SHA-256 of 0.13.13.
+        run: |
+          if command -v pipx >/dev/null; then pipx install uv==0.13.13; exit 0; fi
+          curl -fsSLo "$RUNNER_TEMP/uv.tgz" https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz
+          echo "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9  $RUNNER_TEMP/uv.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar xzf "$RUNNER_TEMP/uv.tgz" -C "$HOME/.local/bin" --strip-components=1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -56,8 +67,10 @@ jobs:
       - name: Install backend deps
         working-directory: backend
         run: uv sync --frozen
+      # The same fonts as the Dockerfile: without an emoji font (the server
+      # runner image has none) the recipe emoji breaks the PDF text.
       - name: WeasyPrint system libraries
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core fonts-noto-color-emoji
       - name: Build the frontend
         working-directory: frontend
         run: |
@@ -69,6 +82,8 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium webkit
+      # Startup seeds the bundled recipes, which took ~33 s on a busy
+      # server runner (Dec 16), so wait up to 90 s for the health check.
       - name: Start the app on :8000
         working-directory: backend
         env:
@@ -76,7 +91,7 @@ jobs:
         run: |
           uv run --frozen alembic upgrade head
           nohup uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/app.log" 2>&1 &
-          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/api/health && exit 0; sleep 1; done
+          for _ in $(seq 1 90); do curl -fsS http://127.0.0.1:8000/api/health && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/app.log"; exit 1
       - name: Run the e2e suite
         working-directory: e2e
