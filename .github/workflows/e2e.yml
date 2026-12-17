@@ -67,8 +67,10 @@ jobs:
       - name: Install backend deps
         working-directory: backend
         run: uv sync --frozen
+      # The same fonts as the Dockerfile: without an emoji font (the server
+      # runner image has none) the recipe emoji breaks the PDF text.
       - name: WeasyPrint system libraries
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core fonts-noto-color-emoji
       - name: Build the frontend
         working-directory: frontend
         run: |
