@@ -105,7 +105,7 @@ async def google_login(request: Request, next: str | None = None):
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Google sign-in is not configured."
         )
-    if next and next.startswith("/") and not next.startswith("//"):
+    if next and next.startswith("/") and not next.startswith("//") and "\\" not in next:
         request.session["next"] = next
     redirect_uri = settings.GOOGLE_REDIRECT_URI or str(request.url_for("google_callback"))
     return await oauth.google.authorize_redirect(request, redirect_uri)

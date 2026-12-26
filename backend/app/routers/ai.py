@@ -242,7 +242,11 @@ async def suggest_week(
         await db.execute(
             select(CookLog.cooked_on, Recipe.slug, CookLog.rating)
             .join(Recipe, Recipe.id == CookLog.recipe_id)
-            .where(CookLog.user_id == user.id, CookLog.cooked_on >= since)
+            .where(
+                CookLog.user_id == user.id,
+                CookLog.cooked_on >= since,
+                recipes_svc.visible_clause(user),  # the same history the cook log shows
+            )
             .order_by(CookLog.cooked_on.desc())
         )
     ).all()

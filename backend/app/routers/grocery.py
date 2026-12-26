@@ -513,7 +513,8 @@ async def get_cooklog(
         await db.execute(
             select(CookLog, Recipe.slug, Recipe.title, Recipe.emoji)
             .join(Recipe, Recipe.id == CookLog.recipe_id)
-            .where(CookLog.user_id == user.id)
+            # Like the lists: entries for recipes the user can no longer view drop out.
+            .where(CookLog.user_id == user.id, recipes_svc.visible_clause(user))
             .order_by(CookLog.cooked_on.desc(), CookLog.created_at.desc())
             .limit(limit)
         )
