@@ -253,6 +253,26 @@ async def test_password_login_and_cooklog():
         ] == 5
 
 
+async def test_cooklog_follows_recipe_visibility():
+    owner = await get_user("owner@test.local")
+    guest = await make_user("guest@test.local")
+    async with client_for(owner) as c:
+        recipe = (await c.post("/api/recipes", json=NEW_RECIPE)).json()
+    async with client_for(guest) as c:
+        r = await c.post("/api/cooklog", json={"recipe_id": recipe["id"], "rating": 4})
+        assert r.status_code == 201
+        assert [e["slug"] for e in (await c.get("/api/cooklog")).json()] == [recipe["slug"]]
+    async with client_for(owner) as c:
+        private = {**NEW_RECIPE, "visibility": "private"}
+        assert (await c.put(f"/api/recipes/{recipe['id']}", json=private)).status_code == 200
+    async with client_for(guest) as c:
+        assert (await c.get("/api/cooklog")).json() == []
+    async with client_for(owner) as c:
+        assert (await c.put(f"/api/recipes/{recipe['id']}", json=NEW_RECIPE)).status_code == 200
+    async with client_for(guest) as c:  # the entry itself is kept
+        assert [e["rating"] for e in (await c.get("/api/cooklog")).json()] == [4]
+
+
 async def test_api_keys_work_for_agents():
     user = await make_user("agent@test.local")
     async with client_for(user) as c:

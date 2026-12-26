@@ -264,7 +264,7 @@ async def run_tool(
             await db.execute(
                 select(CookLog, Recipe.title, Recipe.slug)
                 .join(Recipe, Recipe.id == CookLog.recipe_id)
-                .where(CookLog.user_id == user.id)
+                .where(CookLog.user_id == user.id, recipes_svc.visible_clause(user))
                 .order_by(CookLog.cooked_on.desc())
                 .limit(limit)
             )
